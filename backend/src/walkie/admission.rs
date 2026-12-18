@@ -73,7 +73,7 @@ pub async fn own_code(db: &D1Database, token: &str, method: Method) -> AppResult
     .await?;
     for _ in 0..20 {
         let mut bytes = [0u8; 4];
-        getrandom::getrandom(&mut bytes)
+        getrandom::fill(&mut bytes)
             .map_err(|_| AppError::internal("Could not generate a device code."))?;
         let n = u32::from_le_bytes(bytes);
         if n >= u32::MAX - (u32::MAX % 1_000_000) {

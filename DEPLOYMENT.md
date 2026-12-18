@@ -10,14 +10,14 @@ Production runs in the Solvepao Research account (`eb7edc81b33d5f40d1f026bfd37f3
 
 ## Tooling and local validation
 
-Use Node 26, PNPM 12.14.0, and a stable Rust toolchain. Each application keeps its own dependency lockfile and workspace.
+Use Node 26, PNPM 12.30.1, and a stable Rust toolchain. Each application keeps its own dependency lockfile and workspace.
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm --dir frontend install --frozen-lockfile
 pnpm --dir mobile install --frozen-lockfile
 rustup target add wasm32-unknown-unknown
-cargo install worker-build --version 0.8.7 --locked
+cargo install worker-build --version 0.9.0 --locked
 export VITE_API_URL=https://dashboard-api.solvepao.com
 export VITE_GOOGLE_CLIENT_ID='<production client ID>'
 pnpm build:frontend
@@ -28,7 +28,7 @@ pnpm validate:frontend
 pnpm validate:mobile
 ```
 
-Production Wrangler commands upload the prebuilt API. Always build it before a manual deploy. Local `wrangler dev` still builds automatically. Runtime secrets are never embedded into static assets.
+Production `cf` commands upload the prebuilt Build Output under `.cloudflare/output/`. Always build before a manual deploy. Local `cf dev` in `backend/` still runs `worker-build` automatically (configured in `backend/wrangler.config.ts`). Runtime secrets are never embedded into static assets.
 
 ## One-time account setup
 
@@ -36,8 +36,8 @@ Production Wrangler commands upload the prebuilt API. Always build it before a m
 2. Set production Worker secrets using the explicit environment:
 
    ```sh
-   pnpm exec wrangler secret put GOOGLE_CLIENT_ID --config backend/wrangler.toml --env production
-   pnpm exec wrangler secret put JWT_SECRET --config backend/wrangler.toml --env production
+   pnpm exec cf workers secrets update GOOGLE_CLIENT_ID --worker backend-production
+   pnpm exec cf workers secrets update JWT_SECRET --worker backend-production
    ```
 
    Use the same production client ID in the frontend and API. Generate the JWT secret using a cryptographically secure generator with at least 32 random bytes. Preserve it across releases. Do not commit secrets or reuse the development JWT secret.
@@ -46,7 +46,7 @@ Production Wrangler commands upload the prebuilt API. Always build it before a m
 5. Before the first migration, export D1 into a private local backup:
 
    ```sh
-   pnpm exec wrangler d1 export dashboard --config backend/wrangler.toml --env production --remote --output /private/tmp/dashboard-before-production.sql
+   pnpm exec wrangler d1 export dashboard --remote --output /private/tmp/dashboard-before-production.sql
    ```
 
    Preserve the backup in private storage. It may contain user data and must never be committed or attached to public workflow output. The initial migration uses `CREATE ... IF NOT EXISTS` to preserve existing users while adding missing tables. Inspect existing table definitions before applying it; that clause does not repair incompatible schemas.
@@ -57,7 +57,7 @@ Production Wrangler commands upload the prebuilt API. Always build it before a m
 
 The deployment job downloads the validated artifacts, applies pending D1 migrations, deploys the API, checks authentication and CORS, and then deploys both static apps. The final checks verify HTTPS and SPA fallback. A failure stops subsequent steps and fails the workflow; publication across three Workers is sequential, so earlier successful deployments can remain live after a later failure. Version identifiers and the source commit are recorded in the run summary.
 
-Custom domains and certificates are managed by the Wrangler route declarations. The apex site, mail records, and other Workers are independent of these three hostnames. Direct `workers.dev` and preview URLs are disabled for production.
+Custom domains and certificates are managed by the `domains` declarations in each `cloudflare.config.ts`. The apex site, mail records, and other Workers are independent of these three hostnames. Direct `workers.dev` and preview URLs are disabled for production.
 
 For a manual local release after validation:
 
@@ -77,14 +77,14 @@ After the first deployment, visually inspect both UIs, sign in with Google, pair
 List deployment versions and roll back the affected Worker to a recorded version:
 
 ```sh
-pnpm exec wrangler deployments list --config backend/wrangler.toml --env production
-pnpm exec wrangler rollback '<version ID>' --config backend/wrangler.toml --env production
-pnpm exec wrangler deployments list --config frontend/wrangler.toml
-pnpm exec wrangler rollback '<version ID>' --config frontend/wrangler.toml
-pnpm exec wrangler deployments list --config mobile/wrangler.toml
-pnpm exec wrangler rollback '<version ID>' --config mobile/wrangler.toml
+pnpm exec cf workers deployments list --worker backend-production
+pnpm exec cf workers deployments create --worker backend-production --versions '[{"version_id":"<version ID>","percentage":100}]'
+pnpm exec cf workers deployments list --worker dashboard-homehub
+pnpm exec cf workers deployments create --worker dashboard-homehub --versions '[{"version_id":"<version ID>","percentage":100}]'
+pnpm exec cf workers deployments list --worker dashboard-nest
+pnpm exec cf workers deployments create --worker dashboard-nest --versions '[{"version_id":"<version ID>","percentage":100}]'
 ```
 
 Keep application and database changes backward-compatible. Worker rollback does not undo D1 schema changes, JWT rotation, DNS changes, or Durable Object migration history. Do not delete Durable Object classes to roll back. Inspect the impact and use the private backup or D1 recovery tools deliberately if database restoration is needed.
 
-For runtime diagnosis, use `pnpm exec wrangler tail --config backend/wrangler.toml --env production --status error`. Do not log authorization headers, device tokens, Google ID tokens, or JWT signing secrets.
+For runtime diagnosis, use `pnpm exec cf observability tail --worker backend-production`. Do not log authorization headers, device tokens, Google ID tokens, or JWT signing secrets.

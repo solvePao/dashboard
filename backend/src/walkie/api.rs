@@ -3,6 +3,16 @@ use futures_util::stream::{self, StreamExt};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
+fn sha256_hex(input: &[u8]) -> String {
+    let digest = Sha256::digest(input);
+    let mut hex = String::with_capacity(digest.len() * 2);
+    for b in digest {
+        use std::fmt::Write;
+        let _ = write!(hex, "{b:02x}");
+    }
+    hex
+}
+
 pub async fn handle(req: Request, ctx: RouteContext<()>) -> Result<Response> {
     match dispatch(req, ctx).await {
         Ok(r) => Ok(r),
@@ -59,7 +69,7 @@ async fn dispatch(mut req: Request, ctx: RouteContext<()>) -> AppResult<Response
                 .map_err(db_error)?
                 .unwrap_or_else(|| "local".into());
             repo.rate_limit(
-                &format!("device-code:ip:{:x}", Sha256::digest(ip.as_bytes())),
+                &format!("device-code:ip:{}", sha256_hex(ip.as_bytes())),
                 30,
             )
             .await?;
@@ -238,7 +248,7 @@ async fn dispatch(mut req: Request, ctx: RouteContext<()>) -> AppResult<Response
         .get("CF-Connecting-IP")
         .map_err(db_error)?
         .unwrap_or_else(|| "local".into());
-    let ip_hash = format!("{:x}", Sha256::digest(ip.as_bytes()));
+    let ip_hash = sha256_hex(ip.as_bytes());
     let action = if path.ends_with("/device-preview") || path.ends_with("/devices") {
         "admission"
     } else {
