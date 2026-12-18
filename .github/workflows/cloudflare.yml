@@ -23,13 +23,13 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
         with:
-          version: 12.14.0
-      - uses: actions/setup-node@v4
+          version: 12.30.1
+      - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: 26
           cache: pnpm
           cache-dependency-path: |
             pnpm-lock.yaml
@@ -46,7 +46,7 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm --dir frontend install --frozen-lockfile
           pnpm --dir mobile install --frozen-lockfile
-          cargo install worker-build --version 0.8.7 --locked
+          cargo install worker-build --version 0.9.0 --locked
       - name: Require production Google client configuration
         if: github.event_name != 'pull_request'
         run: test -n "$VITE_GOOGLE_CLIENT_ID"
@@ -60,14 +60,14 @@ jobs:
           pnpm validate:api
           pnpm validate:frontend
           pnpm validate:mobile
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: production-bundles
           if-no-files-found: error
           path: |
-            backend/build
-            frontend/dist
-            mobile/dist
+            backend/.cloudflare/output
+            frontend/.cloudflare/output
+            mobile/.cloudflare/output
 
   deploy:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
@@ -78,16 +78,16 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
         with:
-          version: 12.14.0
-      - uses: actions/setup-node@v4
+          version: 12.30.1
+      - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: 26
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: production-bundles
           path: .
@@ -110,12 +110,8 @@ jobs:
       - name: Record deployed versions
         run: |
           echo "Commit: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
-          for config in backend frontend mobile; do
-            echo "### $config" >> "$GITHUB_STEP_SUMMARY"
-            if [ "$config" = backend ]; then
-              pnpm exec wrangler deployments list --config "$config/wrangler.toml" --env production >> "$GITHUB_STEP_SUMMARY"
-            else
-              pnpm exec wrangler deployments list --config "$config/wrangler.toml" >> "$GITHUB_STEP_SUMMARY"
-            fi
+          for worker in backend-production dashboard-homehub dashboard-nest; do
+            echo "### $worker" >> "$GITHUB_STEP_SUMMARY"
+            pnpm exec cf workers deployments list --worker "$worker" >> "$GITHUB_STEP_SUMMARY"
           done
           echo 'Verified: https://dashboard-api.solvepao.com, https://homehub.solvepao.com, https://nest.solvepao.com' >> "$GITHUB_STEP_SUMMARY"

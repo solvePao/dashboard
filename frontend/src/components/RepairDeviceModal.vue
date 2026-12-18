@@ -197,7 +197,7 @@ onBeforeUnmount(() => {
           placeholder="e.g. A3F89C"
           autocomplete="off"
           spellcheck="false"
-          class="fe-repairmodal-code-input w-full rounded-xl border border-input bg-background px-3.5 py-2.5 text-center font-mono text-lg font-bold uppercase tracking-widest text-foreground shadow-xs placeholder:text-muted-foreground/40 placeholder:tracking-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          class="fe-repairmodal-code-input w-full min-h-[44px] rounded-xl border border-input bg-background px-3.5 py-2.5 text-center font-mono text-lg font-bold uppercase tracking-widest text-foreground shadow-xs placeholder:text-muted-foreground/40 placeholder:tracking-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           @keyup.enter="() => submitRepair(codeInput)"
         />
         <p class="fe-repairmodal-code-hint mt-1.5 text-[11px] text-muted-foreground">

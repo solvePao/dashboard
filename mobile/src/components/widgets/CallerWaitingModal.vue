@@ -31,7 +31,7 @@ function updateOpen(open: boolean): void {
             </DialogDescription>
           </div>
           <DialogClose
-            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-border transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label="Close call waiting and keep current call"
           >
             <X class="h-4 w-4" aria-hidden="true" />

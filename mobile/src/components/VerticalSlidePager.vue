@@ -239,15 +239,15 @@ onBeforeUnmount(() => {
 
     <div
       v-if="items.length > 1"
-      class="z-30 flex items-center justify-center"
-      :class="reserveNavigationSpace ? 'h-11 shrink-0 border-t border-border/70' : 'absolute bottom-2 inset-x-0 gap-1.5 py-1'"
+      class="mo-pager-dots z-30 flex items-center justify-center"
+      :class="reserveNavigationSpace ? 'mo-pager-dots--reserved shrink-0 border-t border-border/70' : 'mo-pager-dots--overlay absolute inset-x-0 gap-1.5'"
     >
       <button
         v-for="(item, idx) in items"
         :key="item.key"
         type="button"
         class="flex cursor-pointer items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-        :class="reserveNavigationSpace ? 'h-11 w-11' : undefined"
+        :class="reserveNavigationSpace ? 'h-full w-11' : undefined"
         :aria-current="idx === currentIndex ? 'true' : undefined"
         :aria-label="item.label || item.key"
         :title="item.label || item.key"
@@ -260,6 +260,24 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.mo-pager-dots--reserved {
+  height: 2.75rem;
+}
+.mo-pager-dots--overlay {
+  bottom: 0.5rem;
+  padding-block: 0.25rem;
+}
+
+@container mo-panel (max-height: 310px) {
+  .mo-pager-dots--reserved {
+    height: 2rem;
+  }
+  .mo-pager-dots--overlay {
+    bottom: 0.25rem;
+    padding-block: 0.125rem;
+  }
+}
+
 /* High-performance directional vertical slide transitions */
 .v-slide-up-enter-active,
 .v-slide-up-leave-active,

@@ -1,5 +1,6 @@
 import type { Component } from "vue";
 import DeviceAuthorizedMinimalView from "../components/DeviceAuthorizedMinimalView.vue";
+import SettingsWidget from "../components/widgets/SettingsWidget.vue";
 import type { PagerItem } from "../components/VerticalSlidePager.vue";
 import WeatherWidget from "../components/widgets/WeatherWidget.vue";
 import WalkieTalkieWidget from "../components/widgets/WalkieTalkieWidget.vue";
@@ -55,6 +56,12 @@ const MOBILE_WIDGET_REGISTRY: readonly MobileWidgetEntry[] = [
       const config = asStockConfig(widget);
       return config ? { config } : null;
     },
+  },
+  {
+    key: "settings",
+    label: "Settings",
+    component: SettingsWidget,
+    resolveProps: (_, user) => ({ user }),
   },
 ];
 

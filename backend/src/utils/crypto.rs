@@ -16,7 +16,7 @@ pub fn generate_secure_token_using(
 }
 
 pub fn generate_secure_token() -> std::result::Result<String, String> {
-    generate_secure_token_using(getrandom::getrandom)
+    generate_secure_token_using(getrandom::fill)
 }
 
 pub fn is_valid_session_id_hex(s: &str) -> bool {

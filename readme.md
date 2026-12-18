@@ -8,7 +8,7 @@ See [DEPLOYMENT.md](DEPLOYMENT.md) for production domains, GitHub Actions, accou
 ## Running the Backend
 The backend is a Rust Worker. To run it locally:
 ```bash
-cd backend && npx wrangler dev --local
+cd backend && pnpm exec cf dev
 ```
 The worker will serve on http://localhost:8787.
 
@@ -32,26 +32,24 @@ comma-separated `FRONTEND_ORIGINS` var (see `backend/.dev.vars.example` for
 local dev); without it, only the local Vite servers (ports 5173/5174) are
 allowed. When deploying, add the frontend origin, e.g.:
 ```bash
-cd backend
-wrangler secret put FRONTEND_ORIGINS
+pnpm exec cf workers secrets update FRONTEND_ORIGINS --worker backend-production
 ```
 
 ## Database (Cloudflare D1)
 The worker talks to Cloudflare D1 through a binding (no API token at runtime).
 Local secrets go in `backend/.dev.vars` (see `.dev.vars.example`); the D1
-database is declared in `backend/wrangler.toml`. Apply the schema locally with:
+database is declared in `backend/cloudflare.config.ts`. Apply the schema locally with:
 ```bash
-cd backend && wrangler d1 execute dashboard --local --file=./schema.sql
+make db-schema-local
 ```
 
 ## Deploying the Backend
 ```bash
-cd backend
-wrangler d1 create dashboard
-wrangler d1 execute dashboard --remote --file=./schema.sql
-wrangler secret put GOOGLE_CLIENT_ID
-wrangler secret put JWT_SECRET
-wrangler deploy
+pnpm exec cf d1 create dashboard
+pnpm exec cf d1 migrations apply <database-id> --dir backend/migrations
+pnpm exec cf workers secrets update GOOGLE_CLIENT_ID --worker backend-production
+pnpm exec cf workers secrets update JWT_SECRET --worker backend-production
+pnpm build:api && pnpm deploy:api
 ```
 Then point the frontend at the worker URL via `VITE_API_URL`.
 

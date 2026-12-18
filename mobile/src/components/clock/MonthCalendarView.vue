@@ -143,93 +143,94 @@ const calendarGrid = computed<CalendarCell[]>(() => {
 <template>
   <div class="mo-calendar-view flex h-full w-full max-w-sm mx-auto flex-col justify-center select-none p-1 my-auto overflow-hidden">
     <!-- Month & Year Navigation Header -->
-    <div class="flex items-center justify-between border-b border-border/40 pb-1 px-1 shrink-0">
+    <div class="mo-cal-header flex shrink-0 items-center justify-between gap-1 border-b border-border/40 px-0.5">
       <!-- Year & Month Backward -->
-      <div class="flex items-center gap-0.5">
+      <div class="flex items-center gap-0.5 shrink-0">
         <button
           type="button"
-          class="flex h-5 w-5 sm:h-6 sm:w-6 items-center justify-center rounded-md text-muted-foreground transition hover:bg-accent hover:text-foreground active:scale-90"
+          class="mo-cal-nav-btn flex items-center justify-center rounded-md text-muted-foreground transition hover:bg-accent hover:text-foreground active:scale-90"
           title="Previous Year"
           aria-label="Previous Year"
           @click="prevYear"
         >
-          <ChevronsLeft class="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+          <ChevronsLeft class="h-3.5 w-3.5" />
         </button>
         <button
           type="button"
-          class="flex h-5 w-5 sm:h-6 sm:w-6 items-center justify-center rounded-md text-muted-foreground transition hover:bg-accent hover:text-foreground active:scale-90"
+          class="mo-cal-nav-btn flex items-center justify-center rounded-md text-muted-foreground transition hover:bg-accent hover:text-foreground active:scale-90"
           title="Previous Month"
           aria-label="Previous Month"
           @click="prevMonth"
         >
-          <ChevronLeft class="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+          <ChevronLeft class="h-3.5 w-3.5" />
         </button>
       </div>
 
       <!-- Month & Year Title + Today Reset -->
-      <div class="flex items-center gap-1 sm:gap-1.5 min-w-0">
-        <span class="text-xs sm:text-sm font-bold tracking-tight text-foreground font-mono truncate">
+      <div class="flex items-center gap-1 min-w-0">
+        <span class="mo-cal-title font-bold tracking-tight text-foreground font-mono truncate">
           {{ currentMonthName }} {{ currentYear }}
         </span>
 
         <button
           v-if="!isViewingRealCurrentMonth"
           type="button"
-          class="inline-flex items-center gap-1 rounded-full bg-primary/10 px-1.5 py-0.5 text-[9px] sm:text-[10px] font-semibold text-primary transition hover:bg-primary/20 active:scale-95 animate-in fade-in zoom-in-95 duration-200 shrink-0"
+          class="mo-cal-today-btn inline-flex items-center gap-1 rounded-full bg-primary/10 px-1.5 py-0.5 font-semibold text-primary transition hover:bg-primary/20 active:scale-95 animate-in fade-in zoom-in-95 duration-200 shrink-0"
           title="Reset to Today"
+          aria-label="Reset to Today"
           @click="goToToday"
         >
           <RotateCcw class="h-2.5 w-2.5" />
-          <span class="hidden sm:inline">Today</span>
+          <span class="mo-cal-today-label">Today</span>
         </button>
       </div>
 
       <!-- Month & Year Forward -->
-      <div class="flex items-center gap-0.5">
+      <div class="flex items-center gap-0.5 shrink-0">
         <button
           type="button"
-          class="flex h-5 w-5 sm:h-6 sm:w-6 items-center justify-center rounded-md text-muted-foreground transition hover:bg-accent hover:text-foreground active:scale-90"
+          class="mo-cal-nav-btn flex items-center justify-center rounded-md text-muted-foreground transition hover:bg-accent hover:text-foreground active:scale-90"
           title="Next Month"
           aria-label="Next Month"
           @click="nextMonth"
         >
-          <ChevronRight class="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+          <ChevronRight class="h-3.5 w-3.5" />
         </button>
         <button
           type="button"
-          class="flex h-5 w-5 sm:h-6 sm:w-6 items-center justify-center rounded-md text-muted-foreground transition hover:bg-accent hover:text-foreground active:scale-90"
+          class="mo-cal-nav-btn flex items-center justify-center rounded-md text-muted-foreground transition hover:bg-accent hover:text-foreground active:scale-90"
           title="Next Year"
           aria-label="Next Year"
           @click="nextYear"
         >
-          <ChevronsRight class="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+          <ChevronsRight class="h-3.5 w-3.5" />
         </button>
       </div>
     </div>
 
     <!-- Calendar Table Grid -->
-    <div class="flex-1 flex flex-col justify-center min-h-0 pt-1">
+    <div class="flex-1 flex flex-col justify-center min-h-0 pt-0.5 overflow-hidden">
       <!-- Weekday Headers -->
-      <div class="grid grid-cols-7 text-center pb-0.5">
+      <div class="grid shrink-0 grid-cols-7 text-center pb-0.5">
         <span
           v-for="dayName in weekDays"
           :key="dayName"
-          class="text-[9px] sm:text-[11px] font-semibold text-muted-foreground/70 uppercase tracking-wider"
+          class="mo-cal-weekday font-semibold text-muted-foreground/70 uppercase tracking-wider"
         >
           {{ dayName }}
         </span>
       </div>
 
-      <!-- Days Grid with Transition -->
-      <div class="grid grid-cols-7 gap-y-0.5 sm:gap-y-1 text-center flex-1 items-center">
+      <!-- Days Grid -->
+      <div class="mo-cal-grid grid flex-1 min-h-0 grid-cols-7 text-center items-center">
         <div
           v-for="cell in calendarGrid"
           :key="cell.key"
-          class="flex items-center justify-center py-0.5"
+          class="flex h-full w-full items-center justify-center"
         >
           <button
             type="button"
-            class="relative flex h-[clamp(1.3rem,4.5vw,1.75rem)] w-[clamp(1.3rem,4.5vw,1.75rem)] items-center justify-center rounded-full text-[clamp(0.65rem,2.2vw,0.75rem)] font-medium transition-all duration-150"
+            class="mo-cal-day relative flex items-center justify-center rounded-full font-medium transition-all duration-150"
             :class="[
               cell.isToday
                 ? 'bg-primary text-primary-foreground font-bold shadow-xs scale-105 ring-2 ring-primary/30'
@@ -246,4 +247,44 @@ const calendarGrid = computed<CalendarCell[]>(() => {
     </div>
   </div>
 </template>
+
+<style scoped>
+.mo-cal-header {
+  padding-bottom: clamp(0.15rem, 1cqh, 0.35rem);
+}
+
+.mo-cal-nav-btn {
+  width: clamp(1.25rem, 6cqh, 1.5rem);
+  height: clamp(1.25rem, 6cqh, 1.5rem);
+}
+
+.mo-cal-title {
+  font-size: clamp(0.7rem, min(4cqw, 4.4cqh), 0.9rem);
+}
+
+.mo-cal-today-btn {
+  font-size: clamp(0.55rem, 2.8cqh, 0.65rem);
+}
+
+.mo-cal-weekday {
+  font-size: clamp(0.55rem, min(2.8cqw, 3.2cqh), 0.7rem);
+}
+
+.mo-cal-grid {
+  grid-auto-rows: minmax(0, 1fr);
+}
+
+.mo-cal-day {
+  width: clamp(1.2rem, min(10cqw, 10.5cqh), 1.9rem);
+  height: clamp(1.2rem, min(10cqw, 10.5cqh), 1.9rem);
+  font-size: clamp(0.6rem, min(3.4cqw, 4.2cqh), 0.78rem);
+  line-height: 1;
+}
+
+@container clock-panel (max-width: 310px) {
+  .mo-cal-today-label {
+    display: none;
+  }
+}
+</style>
 

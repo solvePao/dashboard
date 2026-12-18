@@ -1,15 +1,13 @@
 .DEFAULT_GOAL := help
 
-# Ensure the Rust toolchain is on PATH for wrangler's worker-build step,
+# Ensure the Rust toolchain is on PATH for cf/wrangler's worker-build step,
 # even when make runs in a shell that never sourced ~/.cargo/env.
-export PATH := $(HOME)/.cargo/bin:$(PATH)
+RUSTUP_BIN := $(if $(wildcard /opt/homebrew/opt/rustup/bin),/opt/homebrew/opt/rustup/bin:)
+export PATH := $(HOME)/.cargo/bin:$(RUSTUP_BIN)$(PATH)
 
-# Suppress Vite native config loader deprecation warning for Vite config files
-export VITE_CONFIG_NATIVE_IGNORE_WARNING := true
+NODE_REQUIRED_MAJOR := 26
 
-NODE_REQUIRED_MAJOR := 24
-
-.PHONY: help start-api deploy-api db-schema-local db-schema-prod \
+.PHONY: help start start-api deploy-api db-schema-local db-schema-prod \
         start-web start-mobile web mobile start-web-mobile dev dev-all \
         check-node-pnpm install-frontend install-mobile
 
@@ -46,7 +44,7 @@ install-mobile: check-node-pnpm
 	fi
 
 start-api: db-schema-local ## Run backend worker locally (local SQLite D1, never remote)
-	cd backend && npx wrangler dev --local
+	cd backend && pnpm exec cf dev
 
 deploy-api: ## Deploy backend worker to production (remote D1)
 	pnpm build:api
@@ -54,8 +52,8 @@ deploy-api: ## Deploy backend worker to production (remote D1)
 	pnpm deploy:api
 
 db-schema-local: ## Apply schema and migrations to the local D1 (SQLite) database
-	cd backend && npx wrangler d1 execute dashboard --local --file=./schema.sql
-	cd backend && npx wrangler d1 migrations apply dashboard --local
+	cd backend && pnpm exec cf d1 raw 9f4dde3a-c017-4f06-89ac-15a6b9ea1b9b --local --sql "$$(cat ./schema.sql)"
+	cd backend && pnpm exec cf d1 migrations apply 9f4dde3a-c017-4f06-89ac-15a6b9ea1b9b --local --dir ./migrations
 
 db-schema-prod: ## Apply backend/schema.sql to the PRODUCTION D1 database (remote)
 	pnpm db:migrate:production
@@ -74,7 +72,9 @@ start-web-mobile: install-frontend install-mobile ## Run web and mobile servers 
 	@trap 'kill 0' EXIT; (cd frontend && pnpm dev) & (cd mobile && pnpm dev)
 
 dev: install-frontend ## Run backend and frontend concurrently
-	@trap 'kill 0' EXIT; (cd backend && npx wrangler dev --local) & (cd frontend && pnpm dev)
+	@trap 'kill 0' EXIT; (cd backend && pnpm exec cf dev) & (cd frontend && pnpm dev)
 
 dev-all: install-frontend install-mobile ## Run backend, frontend, and mobile concurrently
-	@trap 'kill 0' EXIT; (cd backend && npx wrangler dev --local) & (cd frontend && pnpm dev) & (cd mobile && pnpm dev)
+	@trap 'kill 0' EXIT; (cd backend && pnpm exec cf dev) & (cd frontend && pnpm dev) & (cd mobile && pnpm dev) & wait
+
+start: dev-all ## Run backend, frontend, and mobile concurrently

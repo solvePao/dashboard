@@ -1,20 +1,25 @@
 {
   "name": "dashboard-deployment",
   "private": true,
-  "packageManager": "pnpm@12.14.0",
-  "engines": { "node": "24.x" },
+  "packageManager": "pnpm@12.30.1",
+  "engines": {
+    "node": "26.x"
+  },
   "scripts": {
     "build:frontend": "pnpm --dir frontend build",
     "build:mobile": "pnpm --dir mobile build",
-    "build:api": "cd backend && worker-build --release --locked",
-    "validate:api": "wrangler deploy --config backend/wrangler.toml --env production --dry-run",
-    "validate:frontend": "wrangler deploy --config frontend/wrangler.toml --dry-run",
-    "validate:mobile": "wrangler deploy --config mobile/wrangler.toml --dry-run",
-    "db:migrate:production": "wrangler d1 migrations apply dashboard --config backend/wrangler.toml --env production --remote",
-    "deploy:api": "wrangler deploy --config backend/wrangler.toml --env production",
-    "deploy:frontend": "wrangler deploy --config frontend/wrangler.toml",
-    "deploy:mobile": "wrangler deploy --config mobile/wrangler.toml",
+    "build:api": "cd backend && worker-build --release --locked && cf build --mode production",
+    "validate:api": "cd backend && cf deploy --mode production --prebuilt --dry-run",
+    "validate:frontend": "cd frontend && cf deploy --prebuilt --dry-run",
+    "validate:mobile": "cd mobile && cf deploy --prebuilt --dry-run",
+    "db:migrate:production": "cd backend && cf d1 migrations apply 9f4dde3a-c017-4f06-89ac-15a6b9ea1b9b --dir ./migrations --mode production",
+    "deploy:api": "cd backend && cf deploy --mode production --prebuilt",
+    "deploy:frontend": "cd frontend && cf deploy --prebuilt",
+    "deploy:mobile": "cd mobile && cf deploy --prebuilt",
     "verify:production": "node scripts/verify-deployment.mjs"
   },
-  "devDependencies": { "wrangler": "4.151.1" }
+  "devDependencies": {
+    "cf": "1.1.0",
+    "wrangler": "4.175.0"
+  }
 }

@@ -53,9 +53,9 @@ function toggleAnimation(): void {
 </script>
 
 <template>
-  <div class="mo-minimal-root flex h-full w-full flex-col justify-between p-2.5 sm:p-3 overflow-hidden select-none">
+  <div class="mo-minimal-root flex h-full w-full flex-col justify-between overflow-hidden select-none">
     <!-- Streamlined Header: Ultra-compact Status dot + View Switcher -->
-    <div class="mo-minimal-header flex items-center justify-between border-b border-border/50 pb-1.5 shrink-0 gap-2">
+    <div class="mo-minimal-header flex shrink-0 items-center justify-between gap-2 border-b border-border/50">
       <!-- Minimal status indicator: pulsing dot only -->
       <div class="flex items-center min-w-0 pr-1" title="Connected">
         <span class="h-2 w-2 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
@@ -65,53 +65,56 @@ function toggleAnimation(): void {
       <div class="flex items-center rounded-lg border border-border/70 bg-muted/40 p-0.5 shrink-0">
         <button
           type="button"
-          class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-all"
+          class="mo-minimal-mode-btn inline-flex items-center gap-1 rounded-md text-[11px] font-medium transition-all"
           :class="
             activeMode === 'digital'
               ? 'bg-background text-foreground shadow-xs font-semibold'
               : 'text-muted-foreground hover:text-foreground'
           "
           title="Digital Clock"
+          aria-label="Digital Clock"
           @click="setMode('digital')"
         >
-          <Clock class="h-3 w-3" />
-          <span class="hidden sm:inline">Digital</span>
+          <Clock class="h-3 w-3 shrink-0" />
+          <span class="mo-minimal-mode-label">Digital</span>
         </button>
 
         <button
           type="button"
-          class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-all"
+          class="mo-minimal-mode-btn inline-flex items-center gap-1 rounded-md text-[11px] font-medium transition-all"
           :class="
             activeMode === 'analog'
               ? 'bg-background text-foreground shadow-xs font-semibold'
               : 'text-muted-foreground hover:text-foreground'
           "
           title="Analog Clock"
+          aria-label="Analog Clock"
           @click="setMode('analog')"
         >
-          <Timer class="h-3 w-3" />
-          <span class="hidden sm:inline">Analog</span>
+          <Timer class="h-3 w-3 shrink-0" />
+          <span class="mo-minimal-mode-label">Analog</span>
         </button>
 
         <button
           type="button"
-          class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-all"
+          class="mo-minimal-mode-btn inline-flex items-center gap-1 rounded-md text-[11px] font-medium transition-all"
           :class="
             activeMode === 'calendar'
               ? 'bg-background text-foreground shadow-xs font-semibold'
               : 'text-muted-foreground hover:text-foreground'
           "
           title="Month Calendar"
+          aria-label="Month Calendar"
           @click="setMode('calendar')"
         >
-          <CalendarDays class="h-3 w-3" />
-          <span class="hidden sm:inline">Calendar</span>
+          <CalendarDays class="h-3 w-3 shrink-0" />
+          <span class="mo-minimal-mode-label">Calendar</span>
         </button>
       </div>
     </div>
 
     <!-- Center Display: Active View with Transition Animation -->
-    <div class="mo-minimal-clock flex-1 min-h-0 w-full flex flex-col items-center justify-center py-1 overflow-hidden">
+    <div class="mo-minimal-clock flex-1 min-h-0 min-w-0 w-full flex flex-col items-center justify-center py-1 overflow-hidden">
       <Transition name="clock-fade" mode="out-in">
         <DigitalClockView
           v-if="activeMode === 'digital'"
@@ -135,6 +138,29 @@ function toggleAnimation(): void {
 </template>
 
 <style scoped>
+.mo-minimal-root {
+  container: clock-panel / size;
+  padding: clamp(0.45rem, 2.5cqh, 0.75rem) clamp(0.5rem, 2.5cqw, 0.875rem);
+}
+
+.mo-minimal-header {
+  padding-bottom: clamp(0.3rem, 1.5cqh, 0.5rem);
+}
+
+.mo-minimal-mode-btn {
+  padding: clamp(0.2rem, 1cqh, 0.3rem) clamp(0.375rem, 1.8cqw, 0.5rem);
+}
+
+.mo-minimal-mode-label {
+  display: none;
+}
+
+@container clock-panel (min-width: 340px) {
+  .mo-minimal-mode-label {
+    display: inline;
+  }
+}
+
 .clock-fade-enter-active,
 .clock-fade-leave-active {
   transition: opacity 0.2s ease, transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);

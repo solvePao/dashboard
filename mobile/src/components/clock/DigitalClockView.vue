@@ -83,47 +83,79 @@ const totalDaysInYear = computed(() => {
 </script>
 
 <template>
-  <div class="mo-digital-clock-root flex h-full w-full flex-col items-center justify-center text-center select-none p-2 my-auto">
+  <div class="mo-digital-clock-root flex h-full w-full flex-col items-center justify-center text-center select-none p-1.5 my-auto overflow-hidden">
     <!-- Center Time Display -->
     <div
       class="group relative inline-flex items-baseline justify-center cursor-pointer transition-transform duration-200 active:scale-95 max-w-full"
       title="Click to toggle 12h / 24h format"
       @click="toggle24Hour"
     >
-      <div class="flex items-baseline font-mono font-extrabold tracking-tight text-foreground text-[clamp(1.75rem,8.5vw,4.5rem)] leading-none">
+      <div class="mo-digital-time flex items-baseline font-mono font-extrabold tracking-tight text-foreground leading-none">
         <span>{{ hours }}</span>
         <span class="animate-pulse text-primary mx-0.5 opacity-80">:</span>
         <span>{{ minutes }}</span>
         <span class="animate-pulse text-primary mx-0.5 opacity-80">:</span>
-        <span class="text-[clamp(1.2rem,5.5vw,3rem)] text-foreground/80 font-semibold leading-none">{{ seconds }}</span>
+        <span class="mo-digital-seconds text-foreground/80 font-semibold leading-none">{{ seconds }}</span>
       </div>
 
       <!-- AM / PM Indicator in 12h Mode -->
       <span
         v-if="!is24Hour"
-        class="ml-1.5 sm:ml-2.5 self-start rounded-md border border-primary/20 bg-primary/10 px-1.5 py-0.5 text-[clamp(0.6rem,1.8vw,0.7rem)] font-bold text-primary tracking-wider"
+        class="mo-digital-badge self-start rounded-md border border-primary/20 bg-primary/10 px-1.5 py-0.5 font-bold text-primary tracking-wider shrink-0"
       >
         {{ ampm }}
       </span>
       <span
         v-else
-        class="ml-1.5 sm:ml-2.5 self-start rounded-md border border-border/60 bg-muted/50 px-1.5 py-0.5 text-[clamp(0.55rem,1.8vw,0.65rem)] font-semibold text-muted-foreground tracking-wider"
+        class="mo-digital-badge self-start rounded-md border border-border/60 bg-muted/50 px-1.5 py-0.5 font-semibold text-muted-foreground tracking-wider shrink-0"
       >
         24H
       </span>
     </div>
 
     <!-- Date Badge -->
-    <div class="mt-3 flex items-center gap-1.5 sm:gap-2 rounded-full border border-border/70 bg-card/80 px-3 py-1 sm:px-3.5 sm:py-1.5 text-[11px] sm:text-xs font-medium text-foreground shadow-xs backdrop-blur-xs max-w-full truncate">
-      <CalendarDays class="h-3 w-3 sm:h-3.5 sm:w-3.5 text-primary shrink-0" />
+    <div class="mo-digital-date flex items-center gap-1.5 rounded-full border border-border/70 bg-card/80 font-medium text-foreground shadow-xs backdrop-blur-xs max-w-full">
+      <CalendarDays class="h-3 w-3 text-primary shrink-0" />
       <span class="truncate">{{ fullDateString }}</span>
     </div>
 
     <!-- Sub-info: Day of Year Progress -->
-    <div class="mt-2 flex items-center gap-1.5 text-[10px] sm:text-[11px] text-muted-foreground/90">
-      <Sparkles class="h-2.5 w-2.5 sm:h-3 sm:w-3 text-amber-500/80 shrink-0" />
+    <div class="mo-digital-sub flex items-center gap-1.5 text-muted-foreground/90">
+      <Sparkles class="h-2.5 w-2.5 text-amber-500/80 shrink-0" />
       <span>Day {{ dayOfYear }} of {{ totalDaysInYear }}</span>
     </div>
   </div>
 </template>
+
+<style scoped>
+.mo-digital-time {
+  font-size: clamp(1.75rem, min(17cqw, 28cqh), 4.5rem);
+}
+
+.mo-digital-seconds {
+  font-size: clamp(1.1rem, min(10.5cqw, 17cqh), 2.75rem);
+}
+
+.mo-digital-badge {
+  margin-left: clamp(0.25rem, 1.5cqw, 0.625rem);
+  font-size: clamp(0.55rem, min(3cqw, 3.6cqh), 0.7rem);
+}
+
+.mo-digital-date {
+  margin-top: clamp(0.5rem, 3.5cqh, 0.875rem);
+  padding: clamp(0.2rem, 1.2cqh, 0.375rem) clamp(0.6rem, 3cqw, 0.875rem);
+  font-size: clamp(0.65rem, min(3.6cqw, 4.2cqh), 0.8rem);
+}
+
+.mo-digital-sub {
+  margin-top: clamp(0.35rem, 2cqh, 0.5rem);
+  font-size: clamp(0.6rem, min(3cqw, 3.5cqh), 0.7rem);
+}
+
+@container clock-panel (max-height: 260px) {
+  .mo-digital-sub {
+    display: none;
+  }
+}
+</style>
 

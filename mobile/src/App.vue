@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, reactive, ref, watch } from "vue";
-import { Settings } from "@lucide/vue";
 import DashboardWidgetPanel from "./components/DashboardWidgetPanel.vue";
 import HorizontalSplitLayout from "./components/HorizontalSplitLayout.vue";
 import DeviceLeftPanel from "./components/DeviceLeftPanel.vue";
@@ -15,7 +14,7 @@ import { useWidgets } from "./composables/useWidgets";
 import { WIDGET_SIDES, type WidgetKey, type WidgetSide } from "./types/layout";
 import { resolveDashboardWidgets } from "./widgets/registry";
 
-const { authState, createSession, expiresAt, isAuthenticated, qrSvg, shortCode, user } = useDeviceAuth();
+const { authState, createSession, expiresAt, handleLocalExpiry, isAuthenticated, qrSvg, shortCode, user } = useDeviceAuth();
 const { isFullscreen, fullscreenSupported, fullscreenPending, fullscreenError, toggleFullscreen } = useOrientationLock();
 const { widgets, refreshWidgets, resetWidgets, startWidgetSync } = useWidgets();
 const showSettingsModal = ref(false);
@@ -76,36 +75,39 @@ function resetLayout(): void {
   <div class="mo-app-root orientation-locked-container bg-background text-foreground relative">
     <HorizontalSplitLayout>
       <template #left>
-        <DashboardWidgetPanel v-if="isAuthenticated" :key="layout.left.join(',')" v-model="selected.left" :widgets="panels.left" :skip-transition="instantCallerSide === 'left'" />
+        <DashboardWidgetPanel
+          v-if="isAuthenticated"
+          :key="layout.left.join(',')"
+          v-model="selected.left"
+          :widgets="panels.left"
+          :skip-transition="instantCallerSide === 'left'"
+          @open-settings="showSettingsModal = true"
+        />
         <DeviceLeftPanel v-else />
       </template>
 
       <template #right>
-        <DashboardWidgetPanel v-if="isAuthenticated" :key="layout.right.join(',')" v-model="selected.right" :widgets="panels.right" :skip-transition="instantCallerSide === 'right'" />
+        <DashboardWidgetPanel
+          v-if="isAuthenticated"
+          :key="layout.right.join(',')"
+          v-model="selected.right"
+          :widgets="panels.right"
+          :skip-transition="instantCallerSide === 'right'"
+          @open-settings="showSettingsModal = true"
+        />
         <DevicePairingView
           v-else
           :auth-state="authState"
           :qr-svg="qrSvg"
           :short-code="shortCode"
           :expires-at="expiresAt"
-          @refresh="createSession"
+          @refresh="() => createSession()"
+          @expired="handleLocalExpiry"
         />
       </template>
     </HorizontalSplitLayout>
 
     <CallerWaitingModal v-if="callerSide" :target="`.mo-split-${callerSide}`" />
-
-    <!-- Floating Settings Button (Bottom Left) -->
-    <button
-      v-if="isAuthenticated"
-      type="button"
-      class="mo-floating-settings-btn fixed bottom-3.5 left-3.5 z-40 flex h-9 w-9 items-center justify-center rounded-full border border-border bg-card/90 text-muted-foreground shadow-lg backdrop-blur-xs transition hover:bg-accent hover:text-foreground active:scale-95"
-      aria-label="Open settings and profile"
-      title="Settings & Profile"
-      @click="showSettingsModal = true"
-    >
-      <Settings class="h-4.5 w-4.5" />
-    </button>
 
     <!-- Settings & Profile Modal -->
     <DeviceSettingsModal

@@ -3,6 +3,7 @@
 .env
 .env.*
 .wrangler/
+.cloudflare/
 dist/
 **.agents/
 .agents/mcp_config.json

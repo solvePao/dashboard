@@ -1,4 +1,4 @@
-import { onScopeDispose, ref } from "vue";
+import { onScopeDispose, ref, toValue, type MaybeRefOrGetter } from "vue";
 import { logger } from "../lib/logger";
 import { ApiError } from "../api/client";
 import { fetchWidgetsApi, saveWidgetsApi } from "../api/widgetApi";
@@ -14,7 +14,7 @@ import { asStockConfig, asWeatherConfig } from "../types/widget";
  * to hub `widgets_updated` events so a second tab's save refreshes
  * this sheet live.
  */
-export function useDeviceWidgets(deviceToken: string) {
+export function useDeviceWidgets(deviceTokenSource: MaybeRefOrGetter<string>) {
   const { authToken } = useAuth();
   const widgets = ref<DeviceWidget[]>([]);
   const widgetsLoading = ref(false);
@@ -24,6 +24,7 @@ export function useDeviceWidgets(deviceToken: string) {
 
   async function load(): Promise<void> {
     const token = authToken.value;
+    const deviceToken = toValue(deviceTokenSource);
     if (!token) {
       widgetsError.value = "Please sign in to manage widgets.";
       return;
@@ -32,19 +33,25 @@ export function useDeviceWidgets(deviceToken: string) {
     widgetsLoading.value = widgets.value.length === 0;
     widgetsError.value = null;
     try {
-      widgets.value = await fetchWidgetsApi(token, deviceToken);
+      const next = await fetchWidgetsApi(token, deviceToken);
+      if (deviceToken !== toValue(deviceTokenSource)) return;
+      widgets.value = next;
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) throw err;
+      if (deviceToken !== toValue(deviceTokenSource)) return;
       widgetsError.value = err instanceof Error ? err.message : "Failed to load widgets.";
       logger.error("widgets", "failed to fetch widgets", err);
     } finally {
-      widgetsLoading.value = false;
+      if (deviceToken === toValue(deviceTokenSource)) {
+        widgetsLoading.value = false;
+      }
     }
   }
 
   async function persist(next: DeviceWidget[]): Promise<boolean> {
     if (saving.value) return false;
     const token = authToken.value;
+    const deviceToken = toValue(deviceTokenSource);
     if (!token) {
       widgetsError.value = "Please sign in to manage widgets.";
       return false;
@@ -53,11 +60,13 @@ export function useDeviceWidgets(deviceToken: string) {
     widgetsError.value = null;
     try {
       const result = await saveWidgetsApi(token, deviceToken, next);
+      if (deviceToken !== toValue(deviceTokenSource)) return false;
       widgets.value = result.widgets;
       widgetsNotice.value = result.cleanup_pending ? "Widget saved. Previous audio connections are still being closed; the server is retrying." : null;
       return true;
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) throw err;
+      if (deviceToken !== toValue(deviceTokenSource)) return false;
       widgetsError.value = err instanceof Error ? err.message : "Failed to save widgets.";
       logger.error("widgets", "failed to save widgets", err);
       return false;
@@ -244,7 +253,7 @@ export function useDeviceWidgets(deviceToken: string) {
   }
 
   const unsubscribe = subscribeHubEvents((event) => {
-    if (event.kind === "widgets_updated" && event.token === deviceToken) {
+    if (event.kind === "widgets_updated" && event.token === toValue(deviceTokenSource)) {
       void load().catch(() => undefined);
     }
   });

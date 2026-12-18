@@ -6,6 +6,9 @@ import VerticalSlidePager from "./VerticalSlidePager.vue";
 
 const props = defineProps<{ widgets: DashboardWidget[]; skipTransition?: boolean }>();
 const selected = defineModel<WidgetKey | null>({ required: true });
+const emit = defineEmits<{
+  (e: "open-settings"): void;
+}>();
 
 const activeWidget = computed(() =>
   props.widgets.find((widget) => widget.key === selected.value) ?? props.widgets[0],
@@ -35,7 +38,12 @@ function handleStockViewMode(mode: "grid" | "detail"): void {
     :skip-transition="skipTransition"
     :dot-variant="activeWidget.dotVariant ?? 'theme'"
   >
-    <component :is="activeWidget.component" v-bind="activeWidget.props" @view-mode-change="handleStockViewMode" />
+    <component
+      :is="activeWidget.component"
+      v-bind="activeWidget.props"
+      @view-mode-change="handleStockViewMode"
+      @open-settings="emit('open-settings')"
+    />
   </VerticalSlidePager>
   <div v-else class="flex h-full items-center justify-center p-4 text-center text-xs text-muted-foreground">
     No widgets in this panel.

@@ -1,5 +1,9 @@
 /* Orientation Lock: Guarantees horizontal landscape presentation on desktop & mobile */
 .orientation-locked-container {
+  --mo-safe-top: env(safe-area-inset-top, 0px);
+  --mo-safe-right: env(safe-area-inset-right, 0px);
+  --mo-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --mo-safe-left: env(safe-area-inset-left, 0px);
   width: 100vw;
   height: 100vh;
   width: 100dvw;
@@ -7,10 +11,16 @@
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  container: mo-app / size;
 }
 
 @media screen and (orientation: portrait) {
   .orientation-locked-container {
+    /* rotate(90deg) clockwise maps physical top→right, right→bottom, bottom→left, left→top */
+    --mo-safe-top: env(safe-area-inset-left, 0px);
+    --mo-safe-right: env(safe-area-inset-top, 0px);
+    --mo-safe-bottom: env(safe-area-inset-right, 0px);
+    --mo-safe-left: env(safe-area-inset-bottom, 0px);
     position: fixed;
     top: 0;
     left: 0;

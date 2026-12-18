@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import AppDialog from "./AppDialog.vue";
-import { computed, nextTick, onBeforeUnmount, ref, watch, useTemplateRef } from "vue";
+import { nextTick, onBeforeUnmount, ref, watch, useTemplateRef } from "vue";
 import {
   ArrowLeftRight,
   Check,
@@ -16,7 +16,6 @@ import {
   formatQuoteChange,
   formatQuotePrice,
   searchStockSymbols,
-  type MarketFilter,
   type StockQuoteData,
   type StockSearchResult,
 } from "../services/stockApi";
@@ -33,7 +32,6 @@ const emit = defineEmits<{
 
 type ActiveTab = "stock" | "forex";
 const activeTab = ref<ActiveTab>("stock");
-const activeMarket = ref<MarketFilter>("all");
 
 const query = ref("");
 const fromCurrency = ref("USD");
@@ -60,83 +58,16 @@ interface MarketPreset {
   currency: string;
 }
 
-const MARKET_FILTERS: { key: MarketFilter; label: string; icon?: unknown }[] = [
-  { key: "all", label: "All Markets" },
-  { key: "india", label: "🇮🇳 India (NSE / BSE)" },
-  { key: "nyse", label: "🏛️ NYSE (New York)" },
-  { key: "us", label: "🇺🇸 NASDAQ / US" },
-  { key: "crypto", label: "🪙 Crypto" },
-];
-
-const INDIA_PRESETS: MarketPreset[] = [
+const POPULAR_PRESETS: MarketPreset[] = [
   { label: "NIFTY 50", ticker: "NSE:NIFTY", symbol: "NIFTY", exchange: "NSE", currency: "INR" },
-  { label: "SENSEX", ticker: "BSE:SENSEX", symbol: "SENSEX", exchange: "BSE", currency: "INR" },
-  { label: "Reliance", ticker: "NSE:RELIANCE", symbol: "RELIANCE", exchange: "NSE", currency: "INR" },
-  { label: "TCS", ticker: "NSE:TCS", symbol: "TCS", exchange: "NSE", currency: "INR" },
-  { label: "HDFC Bank", ticker: "NSE:HDFCBANK", symbol: "HDFCBANK", exchange: "NSE", currency: "INR" },
-  { label: "Infosys", ticker: "NSE:INFY", symbol: "INFY", exchange: "NSE", currency: "INR" },
-  { label: "ICICI Bank", ticker: "NSE:ICICIBANK", symbol: "ICICIBANK", exchange: "NSE", currency: "INR" },
-  { label: "Bharti Airtel", ticker: "NSE:BHARTIARTL", symbol: "BHARTIARTL", exchange: "NSE", currency: "INR" },
-  { label: "State Bank", ticker: "NSE:SBIN", symbol: "SBIN", exchange: "NSE", currency: "INR" },
-  { label: "Tata Motors", ticker: "NSE:TMPV", symbol: "TMPV", exchange: "NSE", currency: "INR" },
-  { label: "ITC", ticker: "NSE:ITC", symbol: "ITC", exchange: "NSE", currency: "INR" },
-  { label: "L&T", ticker: "NSE:LT", symbol: "LT", exchange: "NSE", currency: "INR" },
-];
-
-const NYSE_PRESETS: MarketPreset[] = [
   { label: "NYSE Index", ticker: "NYSE:NYA", symbol: "NYA", exchange: "NYSE", currency: "USD" },
-  { label: "Berkshire", ticker: "NYSE:BRK.B", symbol: "BRK.B", exchange: "NYSE", currency: "USD" },
-  { label: "JPMorgan", ticker: "NYSE:JPM", symbol: "JPM", exchange: "NYSE", currency: "USD" },
-  { label: "Visa", ticker: "NYSE:V", symbol: "V", exchange: "NYSE", currency: "USD" },
+  { label: "Reliance", ticker: "NSE:RELIANCE", symbol: "RELIANCE", exchange: "NSE", currency: "INR" },
   { label: "Coca-Cola", ticker: "NYSE:KO", symbol: "KO", exchange: "NYSE", currency: "USD" },
-  { label: "Disney", ticker: "NYSE:DIS", symbol: "DIS", exchange: "NYSE", currency: "USD" },
-  { label: "IBM", ticker: "NYSE:IBM", symbol: "IBM", exchange: "NYSE", currency: "USD" },
-  { label: "ExxonMobil", ticker: "NYSE:XOM", symbol: "XOM", exchange: "NYSE", currency: "USD" },
-  { label: "Mastercard", ticker: "NYSE:MA", symbol: "MA", exchange: "NYSE", currency: "USD" },
-  { label: "Pfizer", ticker: "NYSE:PFE", symbol: "PFE", exchange: "NYSE", currency: "USD" },
-  { label: "Nike", ticker: "NYSE:NKE", symbol: "NKE", exchange: "NYSE", currency: "USD" },
-  { label: "Eli Lilly", ticker: "NYSE:LLY", symbol: "LLY", exchange: "NYSE", currency: "USD" },
-];
-
-const NASDAQ_PRESETS: MarketPreset[] = [
   { label: "Apple", ticker: "NASDAQ:AAPL", symbol: "AAPL", exchange: "NASDAQ", currency: "USD" },
-  { label: "Microsoft", ticker: "NASDAQ:MSFT", symbol: "MSFT", exchange: "NASDAQ", currency: "USD" },
-  { label: "Nvidia", ticker: "NASDAQ:NVDA", symbol: "NVDA", exchange: "NASDAQ", currency: "USD" },
-  { label: "Amazon", ticker: "NASDAQ:AMZN", symbol: "AMZN", exchange: "NASDAQ", currency: "USD" },
-  { label: "Alphabet", ticker: "NASDAQ:GOOGL", symbol: "GOOGL", exchange: "NASDAQ", currency: "USD" },
-  { label: "Tesla", ticker: "NASDAQ:TSLA", symbol: "TSLA", exchange: "NASDAQ", currency: "USD" },
-];
-
-const CRYPTO_PRESETS: MarketPreset[] = [
   { label: "Bitcoin", ticker: "BINANCE:BTCUSDT", symbol: "BTC", exchange: "CRYPTO", currency: "USD" },
-  { label: "Ethereum", ticker: "BINANCE:ETHUSDT", symbol: "ETH", exchange: "CRYPTO", currency: "USD" },
-  { label: "Solana", ticker: "BINANCE:SOLUSDT", symbol: "SOL", exchange: "CRYPTO", currency: "USD" },
+  { label: "Infosys", ticker: "NSE:INFY", symbol: "INFY", exchange: "NSE", currency: "INR" },
+  { label: "Berkshire", ticker: "NYSE:BRK.B", symbol: "BRK.B", exchange: "NYSE", currency: "USD" },
 ];
-
-const currentPresets = computed<MarketPreset[]>(() => {
-  if (activeMarket.value === "india") return INDIA_PRESETS;
-  if (activeMarket.value === "nyse") return NYSE_PRESETS;
-  if (activeMarket.value === "us") return NASDAQ_PRESETS;
-  if (activeMarket.value === "crypto") return CRYPTO_PRESETS;
-  return [
-    INDIA_PRESETS[0], // NIFTY 50
-    NYSE_PRESETS[0],  // NYSE Index
-    INDIA_PRESETS[2], // Reliance
-    NYSE_PRESETS[4],  // Coca-Cola
-    NASDAQ_PRESETS[0],// Apple
-    CRYPTO_PRESETS[0],// Bitcoin
-    INDIA_PRESETS[5], // Infosys
-    NYSE_PRESETS[1],  // Berkshire
-  ];
-});
-
-const searchPlaceholder = computed<string>(() => {
-  if (activeMarket.value === "india") return "Search NSE / BSE stocks or indices (e.g. RELIANCE, TCS, NIFTY)...";
-  if (activeMarket.value === "nyse") return "Search NYSE stocks (e.g. KO, DIS, IBM, BRK.B, NYA)...";
-  if (activeMarket.value === "us") return "Search NASDAQ stocks (e.g. AAPL, NVDA, MSFT)...";
-  if (activeMarket.value === "crypto") return "Search crypto (e.g. BTCUSD, ETHUSDT)...";
-  return "Search stocks, indices, or crypto across all markets...";
-});
 
 const POPULAR_CURRENCIES: CurrencyOption[] = [
   { code: "USD", name: "US Dollar", symbol: "$" },
@@ -152,15 +83,6 @@ const POPULAR_CURRENCIES: CurrencyOption[] = [
   { code: "SGD", name: "Singapore Dollar", symbol: "S$" },
   { code: "NZD", name: "New Zealand Dollar", symbol: "NZ$" },
   { code: "HKD", name: "Hong Kong Dollar", symbol: "HK$" },
-];
-
-const POPULAR_PAIRS = [
-  { from: "USD", to: "INR" },
-  { from: "EUR", to: "USD" },
-  { from: "GBP", to: "USD" },
-  { from: "USD", to: "JPY" },
-  { from: "USD", to: "CAD" },
-  { from: "EUR", to: "INR" },
 ];
 
 let aborter: AbortController | null = null;
@@ -217,7 +139,7 @@ async function executeSearch(text: string): Promise<void> {
   error.value = null;
 
   try {
-    const results = await searchStockSymbols(trimmed, activeMarket.value, aborter.signal);
+    const results = await searchStockSymbols(trimmed, "all", aborter.signal);
     searchResults.value = results;
 
     // If single exact match or explicit ticker entered, automatically verify details
@@ -270,12 +192,6 @@ function swapCurrencies(): void {
   verifyCurrentForexPair();
 }
 
-function selectForexPreset(pair: { from: string; to: string }): void {
-  fromCurrency.value = pair.from;
-  toCurrency.value = pair.to;
-  verifyCurrentForexPair();
-}
-
 watch(activeTab, (tab) => {
   clearVerification();
   verifiedQuote.value = null;
@@ -286,14 +202,6 @@ watch(activeTab, (tab) => {
     void nextTick(() => inputRef.value?.focus());
   } else {
     verifyCurrentForexPair();
-  }
-});
-
-watch(activeMarket, () => {
-  if (activeTab.value !== "stock") return;
-  searchResults.value = [];
-  if (query.value.trim().length >= 1) {
-    void executeSearch(query.value);
   }
 });
 
@@ -334,7 +242,6 @@ watch(
   (isOpen) => {
     if (isOpen) {
       activeTab.value = "stock";
-      activeMarket.value = "all";
       query.value = "";
       searchResults.value = [];
       verifiedQuote.value = null;
@@ -360,8 +267,8 @@ onBeforeUnmount(() => {
         <h2 id="stock-picker-title" class="text-base font-semibold leading-tight text-foreground">
           Add Market Symbol
         </h2>
-        <p class="text-xs text-muted-foreground mt-0.5 truncate">
-          Indian equities (NSE/BSE), NYSE, NASDAQ, crypto, or forex pairs
+        <p class="text-xs text-muted-foreground mt-0.5 leading-snug">
+          Stocks, indices, crypto, or currency pairs
         </p>
       </div>
       <button
@@ -405,26 +312,8 @@ onBeforeUnmount(() => {
     </div>
 
     <Transition name="fe-tab-fade" mode="out-in">
-    <!-- TAB 1: Stocks & Markets -->
+    <!-- TAB 1: Stocks & Markets (All Markets) -->
     <div v-if="activeTab === 'stock'" key="stock" class="mt-3 space-y-3">
-      <!-- Market Category Filter Pills -->
-      <div class="flex items-center gap-1.5 overflow-x-auto pb-1 text-[11px] no-scrollbar">
-        <button
-          v-for="m in MARKET_FILTERS"
-          :key="m.key"
-          type="button"
-          class="shrink-0 min-h-[34px] rounded-full border px-3 py-1 font-medium transition cursor-pointer active:scale-95"
-          :class="
-            activeMarket === m.key
-              ? 'border-primary bg-primary text-primary-foreground font-semibold shadow-xs'
-              : 'border-border bg-muted/40 text-muted-foreground hover:bg-muted hover:text-foreground'
-          "
-          @click="activeMarket = m.key"
-        >
-          {{ m.label }}
-        </button>
-      </div>
-
       <!-- Search Input -->
       <div class="relative">
         <Search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -432,9 +321,9 @@ onBeforeUnmount(() => {
           ref="inputRef"
           v-model="query"
           type="text"
-          :placeholder="searchPlaceholder"
+          placeholder="Search all markets (e.g. AAPL, RELIANCE, BTC)"
           autocomplete="off"
-          class="w-full min-h-[44px] rounded-lg border border-input bg-background py-2.5 pl-9 pr-9 text-xs sm:text-sm font-mono uppercase text-foreground placeholder:font-sans placeholder:normal-case placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          class="w-full min-h-[44px] rounded-lg border border-input bg-background py-2.5 pl-9 pr-9 text-base sm:text-sm font-mono uppercase text-foreground placeholder:font-sans placeholder:normal-case placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           @keydown.enter.prevent="query.trim() && executeSearch(query)"
         />
         <Loader2
@@ -447,16 +336,16 @@ onBeforeUnmount(() => {
       <div v-if="query.trim().length === 0" class="rounded-xl border border-border/70 bg-muted/20 p-2.5">
         <div class="flex items-center justify-between mb-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-            Popular in {{ MARKET_FILTERS.find(f => f.key === activeMarket)?.label }}
+            Popular Across All Markets
           </span>
           <span class="text-[10px] text-muted-foreground">1-Click Preview</span>
         </div>
         <div class="flex flex-wrap gap-1.5">
           <button
-            v-for="preset in currentPresets"
+            v-for="preset in POPULAR_PRESETS"
             :key="preset.ticker"
             type="button"
-            class="inline-flex items-center gap-1.5 rounded-md border border-border/80 bg-background/80 px-2 py-1 text-[11px] font-medium text-foreground transition hover:border-primary/50 hover:bg-muted active:scale-95 cursor-pointer"
+            class="inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-border/80 bg-background/80 px-2.5 py-1 text-[11px] font-medium text-foreground transition hover:border-primary/50 hover:bg-muted active:scale-95 cursor-pointer"
             @click="selectPresetChip(preset)"
           >
             <span class="font-semibold">{{ preset.label }}</span>
@@ -519,7 +408,7 @@ onBeforeUnmount(() => {
 
     <!-- TAB 2: Currency Pair (Forex) -->
     <div v-else key="forex" class="mt-3 space-y-3">
-      <div class="flex items-center gap-2">
+      <div class="flex flex-col sm:flex-row sm:items-end gap-2">
         <!-- From Currency -->
         <div class="flex-1 min-w-0">
           <label class="block text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1">
@@ -527,7 +416,7 @@ onBeforeUnmount(() => {
           </label>
           <select
             v-model="fromCurrency"
-            class="w-full min-h-[44px] rounded-lg border border-input bg-background px-3 py-2 text-xs sm:text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+            class="w-full min-h-[44px] rounded-lg border border-input bg-background px-3 py-2 text-base sm:text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
           >
             <option v-for="c in POPULAR_CURRENCIES" :key="c.code" :value="c.code">
               {{ c.code }} - {{ c.name }} ({{ c.symbol }})
@@ -536,14 +425,16 @@ onBeforeUnmount(() => {
         </div>
 
         <!-- Swap Button -->
-        <div class="pt-5 shrink-0">
+        <div class="flex justify-center sm:block shrink-0">
           <button
             type="button"
-            class="flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-muted/40 p-2 text-muted-foreground transition hover:bg-accent hover:text-foreground active:scale-95 cursor-pointer"
+            class="flex h-11 w-full sm:w-11 items-center justify-center gap-1.5 rounded-lg border border-border bg-muted/40 p-2 text-xs font-medium text-muted-foreground transition hover:bg-accent hover:text-foreground active:scale-95 cursor-pointer"
             title="Swap From and To currencies"
+            aria-label="Swap From and To currencies"
             @click="swapCurrencies"
           >
             <ArrowLeftRight class="h-4 w-4" />
+            <span class="sm:hidden">Swap currencies</span>
           </button>
         </div>
 
@@ -554,35 +445,12 @@ onBeforeUnmount(() => {
           </label>
           <select
             v-model="toCurrency"
-            class="w-full min-h-[44px] rounded-lg border border-input bg-background px-3 py-2 text-xs sm:text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+            class="w-full min-h-[44px] rounded-lg border border-input bg-background px-3 py-2 text-base sm:text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
           >
             <option v-for="c in POPULAR_CURRENCIES" :key="c.code" :value="c.code">
               {{ c.code }} - {{ c.name }} ({{ c.symbol }})
             </option>
           </select>
-        </div>
-      </div>
-
-      <!-- Quick Preset Chips -->
-      <div>
-        <span class="text-[10px] uppercase font-bold text-muted-foreground tracking-wider block mb-1.5">
-          Popular Pairs
-        </span>
-        <div class="flex flex-wrap gap-1.5">
-          <button
-            v-for="pair in POPULAR_PAIRS"
-            :key="`${pair.from}-${pair.to}`"
-            type="button"
-            class="rounded-md border border-border/70 bg-muted/30 px-2 py-1 text-[11px] font-mono font-medium text-foreground transition hover:border-primary/50 hover:bg-muted active:scale-95 cursor-pointer"
-            :class="
-              fromCurrency === pair.from && toCurrency === pair.to
-                ? 'border-primary bg-primary/10 text-primary font-bold'
-                : ''
-            "
-            @click="selectForexPreset(pair)"
-          >
-            {{ pair.from }} → {{ pair.to }}
-          </button>
         </div>
       </div>
     </div>
@@ -657,7 +525,7 @@ onBeforeUnmount(() => {
       v-else-if="!searching && !verifying && activeTab === 'stock' && query.trim().length === 0"
       class="mt-2 text-center text-[11px] text-muted-foreground animate-in fade-in-0 duration-150"
     >
-      Select a market above, click a preset, or type any stock or index symbol to preview.
+      Select a preset above or type any stock, index, or crypto symbol to preview.
     </p>
   </AppDialog>
 </template>

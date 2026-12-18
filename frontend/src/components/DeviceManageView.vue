@@ -41,8 +41,7 @@ const emit = defineEmits<{
 
 const { revokeDevice } = useAuth();
 
-const deviceToken = computed(() => props.device.token);
-const widgetsApi = useDeviceWidgets(deviceToken.value);
+const widgetsApi = useDeviceWidgets(() => props.device.token);
 const {
   widgets,
   widgetsLoading,
@@ -61,17 +60,40 @@ const {
   setWalkieTalkieGroup,
 } = widgetsApi;
 
-const screenWidgets = computed(() =>
-  widgets.value.filter((w) => w.widget_key !== "walkie_talkie")
+const callerGroupCount = ref<number | null>(null);
+
+const WIDGET_ORDER = ["weather", "stock", "walkie_talkie"];
+
+const orderedWidgets = computed(() =>
+  [...widgets.value].sort((a, b) => {
+    const ai = WIDGET_ORDER.indexOf(a.widget_key);
+    const bi = WIDGET_ORDER.indexOf(b.widget_key);
+    return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
+  })
 );
 
 const walkieWidget = computed(() =>
   widgets.value.find((w) => w.widget_key === "walkie_talkie")
 );
 
-async function handleToggleWalkie(): Promise<void> {
+function callerSummary(): string {
+  if (callerGroupCount.value === null) return "Live group audio calls";
+  if (callerGroupCount.value === 0) return "No groups yet — click + New group";
+  return `${callerGroupCount.value} ${callerGroupCount.value === 1 ? "group" : "groups"}`;
+}
+
+function widgetSummary(widget: DeviceWidget): string {
+  if (widget.widget_key === "weather") return weatherSummary(widget);
+  if (widget.widget_key === "stock") return stockSummary(widget);
+  if (widget.widget_key === "walkie_talkie") return callerSummary();
+  return "";
+}
+
+async function handleEnableWalkie(): Promise<void> {
   if (walkieWidget.value) {
-    await setWidgetEnabled("walkie_talkie", !walkieWidget.value.enabled).catch(() => undefined);
+    if (!walkieWidget.value.enabled) {
+      await setWidgetEnabled("walkie_talkie", true).catch(() => undefined);
+    }
   } else {
     await setWalkieTalkieGroup(null).catch(() => undefined);
   }
@@ -149,7 +171,7 @@ async function handleRevoke(): Promise<void> {
 }
 
 function handlePickNone(): void {
-  if (screenWidgets.value.length === 0) return;
+  if (widgets.value.every((w) => w.widget_key === "walkie_talkie")) return;
   void clearScreenWidgets().catch(() => undefined);
 }
 
@@ -159,9 +181,7 @@ function handlePickWidget(key: string): void {
   } else if (key === "stock") {
     showStockModal.value = true;
   } else if (key === "walkie_talkie") {
-    if (!walkieWidget.value?.enabled) {
-      void handleToggleWalkie();
-    }
+    void handleEnableWalkie();
   }
 }
 
@@ -204,6 +224,7 @@ onMounted(() => {
 watch(
   () => props.device.token,
   () => {
+    callerGroupCount.value = null;
     void load().catch(() => undefined);
   }
 );
@@ -272,20 +293,7 @@ watch(
 
     <p v-if="widgetsNotice" role="status" class="rounded-xl border border-border bg-muted p-3 text-xs text-muted-foreground">{{ widgetsNotice }}</p>
 
-    <!-- Walkie-talkie Feature Card (only shown when enabled) -->
-    <WalkieTalkieSettings
-      v-if="walkieWidget && walkieWidget.enabled"
-      :key="device.token"
-      :device-token="device.token"
-      :group-id="typeof walkieWidget?.config?.group_id === 'string' ? walkieWidget.config.group_id : null"
-      :enabled="walkieWidget ? walkieWidget.enabled : false"
-      :saving="saving"
-      @toggle="handleToggleWalkie"
-      @assigned="setWalkieTalkieGroup"
-      @changed="load"
-    />
-
-    <!-- Widgets Configuration Card -->
+    <!-- Widgets Configuration Card (includes Weather, Stocks & Caller) -->
     <div class="fe-manage-widgets-card rounded-xl border border-border bg-card p-4 text-card-foreground shadow-sm sm:rounded-2xl sm:p-6">
       <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border/80 pb-4">
         <div>
@@ -322,7 +330,7 @@ watch(
                   <span class="block font-medium">None</span>
                   <span class="block truncate text-xs text-muted-foreground">Show nothing</span>
                 </span>
-                <Check v-if="screenWidgets.length === 0" class="h-4 w-4 shrink-0 text-primary" />
+                <Check v-if="widgets.every((w) => w.widget_key === 'walkie_talkie')" class="h-4 w-4 shrink-0 text-primary" />
               </DropdownMenuItem>
               <DropdownMenuItem
                 v-for="entry in WIDGET_REGISTRY"
@@ -336,7 +344,7 @@ watch(
                   <span class="block truncate text-xs text-muted-foreground">{{ entry.description }}</span>
                 </span>
                 <Check
-                  v-if="screenWidgets.some((w) => w.widget_key === entry.key) || (entry.key === 'walkie_talkie' && walkieWidget && walkieWidget.enabled)"
+                  v-if="widgets.some((w) => w.widget_key === entry.key)"
                   class="h-4 w-4 shrink-0 text-primary"
                 />
               </DropdownMenuItem>
@@ -351,16 +359,16 @@ watch(
       </div>
 
       <div
-        v-else-if="screenWidgets.length === 0"
+        v-else-if="orderedWidgets.length === 0"
         class="mt-6 rounded-xl border border-dashed border-border p-8 text-center text-xs text-muted-foreground"
       >
         <p class="font-medium text-foreground text-sm">No widgets active</p>
-        <p class="mt-1">Click "Add widget" above to display weather or market widgets on this mobile device.</p>
+        <p class="mt-1">Click "Add widget" above to display weather, markets, or Caller on this mobile device.</p>
       </div>
 
       <ul v-else class="mt-4 space-y-2.5">
         <li
-          v-for="widget in screenWidgets"
+          v-for="widget in orderedWidgets"
           :key="widget.widget_key"
           class="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 transition hover:border-border/90"
         >
@@ -375,7 +383,7 @@ watch(
                 {{ getWidgetDefinition(widget.widget_key)?.label ?? widget.widget_key }}
               </p>
               <p class="truncate text-xs text-muted-foreground">
-                {{ widget.widget_key === "weather" ? weatherSummary(widget) : widget.widget_key === "stock" ? stockSummary(widget) : "" }}
+                {{ widgetSummary(widget) }}
                 <span v-if="!widget.enabled" class="text-amber-500 dark:text-amber-400"> · Disabled</span>
               </p>
             </div>
@@ -463,7 +471,7 @@ watch(
               <select
                 :value="stockPeriod(widget)"
                 :disabled="saving"
-                class="rounded-md border border-border bg-background px-2.5 py-1 text-xs font-medium text-foreground transition hover:border-primary/50 focus:border-primary focus:outline-none cursor-pointer disabled:opacity-50"
+                class="min-h-[44px] w-full sm:w-auto sm:min-h-0 rounded-md border border-border bg-background px-2.5 py-1.5 sm:py-1 text-base sm:text-xs font-medium text-foreground transition hover:border-primary/50 focus:border-primary focus:outline-none cursor-pointer disabled:opacity-50"
                 aria-label="Stock performance period"
                 @change="setStockPeriod(($event.target as HTMLSelectElement).value as StockPeriod)"
               >
@@ -505,14 +513,14 @@ watch(
                 >
                   {{ symItem.exchange || symItem.ticker?.split(':')[0] }}
                 </span>
-                <span class="truncate max-w-[150px] font-mono font-semibold">{{ symItem.symbol }}</span>
+                <span class="truncate font-mono font-semibold">{{ symItem.symbol }}</span>
                 <span
                   v-if="symItem.currency"
-                  class="text-[10px] font-mono uppercase px-1 py-0.2 rounded border border-border bg-background text-muted-foreground font-semibold"
+                  class="shrink-0 text-[10px] font-mono uppercase px-1 py-0.2 rounded border border-border bg-background text-muted-foreground font-semibold"
                 >
                   {{ symItem.currency }}
                 </span>
-                <span v-if="symItem.name" class="text-muted-foreground truncate max-w-[120px] text-[11px]">({{ symItem.name }})</span>
+                <span v-if="symItem.name" class="hidden sm:inline text-muted-foreground truncate max-w-[140px] text-[11px]">({{ symItem.name }})</span>
                 <button
                   type="button"
                   class="ml-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/15 hover:text-destructive transition active:scale-90"
@@ -527,6 +535,23 @@ watch(
             <p v-else class="text-xs text-muted-foreground italic">
               No symbols added yet. Click "+ Add Symbol" to add a stock to your watchlist.
             </p>
+          </div>
+
+          <!-- Caller Groups Panel inside Device Widgets -->
+          <div
+            v-if="widget.widget_key === 'walkie_talkie'"
+            class="border-t border-border/60 pt-3"
+          >
+            <WalkieTalkieSettings
+              :key="device.token"
+              :device-token="device.token"
+              :group-id="typeof widget.config?.group_id === 'string' ? widget.config.group_id : null"
+              :enabled="widget.enabled"
+              :saving="saving"
+              @assigned="setWalkieTalkieGroup"
+              @changed="load"
+              @count="callerGroupCount = $event"
+            />
           </div>
         </li>
       </ul>

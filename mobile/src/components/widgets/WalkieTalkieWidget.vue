@@ -42,12 +42,12 @@ function endForEveryone(): void {
 
 <template>
   <section class="caller-widget-root relative flex h-full min-h-0 w-full flex-col overflow-hidden bg-card text-card-foreground" aria-label="Caller">
-    <header class="flex shrink-0 items-center justify-between gap-2 border-b border-border/70 px-3 py-1.5">
-      <div class="flex min-w-0 items-center gap-2.5">
-        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"><Phone class="h-4 w-4" /></span>
+    <header class="caller-header flex shrink-0 items-center justify-between gap-2 border-b border-border/70 px-3 py-1.5">
+      <div class="flex min-w-0 items-center gap-2">
+        <span class="caller-header-icon flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"><Phone class="h-4 w-4" /></span>
         <div class="min-w-0"><p class="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Caller</p><h2 class="truncate text-sm font-semibold">{{ currentGroup?.name || 'Group calls' }}</h2></div>
       </div>
-      <button type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="Add this device to a group" @click="openCodeSheet"><KeyRound class="h-4 w-4" /></button>
+      <button type="button" class="caller-header-action flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="Add this device to a group" @click="openCodeSheet"><KeyRound class="h-4 w-4" /></button>
     </header>
 
     <div
@@ -159,10 +159,13 @@ function endForEveryone(): void {
 }
 
 @container caller (max-width: 340px) or (max-height: 340px) {
+  .caller-header { padding: 0.25rem 0.5rem; }
+  .caller-header-icon { width: 1.75rem; height: 1.75rem; }
+  .caller-header-action { width: 2rem; height: 2rem; }
   .caller-stage { --caller-round-size: 2.75rem; }
-  .caller-body { gap: 0.5rem; padding: 0.5rem 0.75rem; }
-  .caller-summary { gap: 0.375rem; padding-block: 0.25rem; }
-  .caller-name { font-size: 1.0625rem; }
+  .caller-body { gap: 0.45rem; padding: 0.45rem 0.625rem; }
+  .caller-summary { gap: 0.3rem; padding-block: 0.2rem; }
+  .caller-name { font-size: 1rem; }
   .caller-participants { gap: 0.375rem 0.5rem; padding-block: 0.25rem; }
   .caller-footnote { display: none; }
   .caller-action-bar { padding-block: 0.375rem; }

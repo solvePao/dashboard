@@ -32,7 +32,7 @@ function handleRepair(device: DeviceItem): void {
           <h2 class="fe-devices-title text-base font-semibold leading-tight text-foreground">
             Connected Devices
           </h2>
-          <p class="fe-devices-subtitle mt-0.5 text-xs text-muted-foreground truncate sm:text-clip">
+          <p class="fe-devices-subtitle mt-0.5 text-xs text-muted-foreground leading-snug">
             Mobile devices authorized to access your account via secure tokens
           </p>
         </div>

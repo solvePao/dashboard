@@ -22,7 +22,10 @@ import type { UserProfile, AuthState } from "../types/auth";
 export type { UserProfile, AuthState };
 
 const STARTUP_TIMEOUT_MS = 10_000;
+const MAX_AUTO_REGEN_RETRIES = 3;
+const AUTO_REGEN_BASE_DELAY_MS = 2_000;
 const savedLoginRetryMessage = "Saved login kept. Tap Check Status.";
+const autoRegenExhaustedMessage = "Could not refresh pairing code. Tap Retry.";
 
 const sessionId = ref<string>("");
 const shortCode = ref<string>("");
@@ -37,6 +40,12 @@ const disconnectError = ref<string>("");
 
 let pairingUnsubscribe: (() => void) | undefined;
 let deviceUnsubscribe: (() => void) | undefined;
+let autoRegenTimer: ReturnType<typeof setTimeout> | undefined;
+let autoRetryCount = 0;
+let pendingAutoRegen = false;
+let visibilityBound = false;
+let isCreatingSession = false;
+let sessionGeneration = 0;
 
 /** Fallback display pairing code when the backend omits short_code. */
 export function deriveShortCode(id: string): string {
@@ -116,8 +125,77 @@ export function useDeviceAuth() {
     });
   }
 
+  function clearAutoRegenTimer(): void {
+    if (autoRegenTimer) {
+      clearTimeout(autoRegenTimer);
+      autoRegenTimer = undefined;
+    }
+    pendingAutoRegen = false;
+  }
+
+  function isPageVisible(): boolean {
+    return typeof document === "undefined" || document.visibilityState === "visible";
+  }
+
+  function isSessionPastExpiry(): boolean {
+    if (!expiresAt.value) return false;
+    const parsed = Date.parse(expiresAt.value);
+    return !Number.isNaN(parsed) && Date.now() >= parsed;
+  }
+
+  function handleVisibilityChange(): void {
+    if (!isPageVisible() || isAuthenticated.value || authState.value === "authorized") return;
+    if (pendingAutoRegen || (authState.value === "pending" && isSessionPastExpiry())) {
+      if (autoRetryCount >= MAX_AUTO_REGEN_RETRIES) return;
+      pendingAutoRegen = false;
+      scheduleAutoRegen(true);
+    }
+  }
+
+  function ensureVisibilityListener(): void {
+    if (visibilityBound || typeof document === "undefined") return;
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    visibilityBound = true;
+  }
+
+  function scheduleAutoRegen(immediate: boolean): void {
+    ensureVisibilityListener();
+    if (isAuthenticated.value || authState.value === "authorized") return;
+    if (isCreatingSession) return;
+
+    if (!isPageVisible()) {
+      pendingAutoRegen = true;
+      return;
+    }
+
+    if (autoRetryCount >= MAX_AUTO_REGEN_RETRIES) {
+      clearAutoRegenTimer();
+      authState.value = "error";
+      statusMessage.value = autoRegenExhaustedMessage;
+      return;
+    }
+
+    if (autoRegenTimer) return;
+
+    const delayMs = immediate
+      ? 0
+      : AUTO_REGEN_BASE_DELAY_MS * Math.pow(2, Math.max(0, autoRetryCount - 1));
+
+    autoRegenTimer = setTimeout(() => {
+      autoRegenTimer = undefined;
+      if (isAuthenticated.value || authState.value === "authorized") return;
+      if (!isPageVisible()) {
+        pendingAutoRegen = true;
+        return;
+      }
+      void createSession(undefined, { auto: true });
+    }, delayMs);
+  }
+
   function applyAuthorized(body: CheckAuthResponse): boolean {
     if (body.status !== "authorized" || !body.token || !body.user) return false;
+    clearAutoRegenTimer();
+    autoRetryCount = 0;
     user.value = body.user;
     setStoredDeviceToken(body.token);
     authState.value = "authorized";
@@ -129,9 +207,16 @@ export function useDeviceAuth() {
   }
 
   function applyExpired(): void {
-    authState.value = "expired";
-    statusMessage.value = "Session has expired. Please regenerate a new QR code.";
+    if (isAuthenticated.value || authState.value === "authorized" || isCreatingSession) return;
     closePairingSocket();
+    authState.value = "expired";
+    statusMessage.value = "Pairing code expired. Generating a new code…";
+    scheduleAutoRegen(true);
+  }
+
+  function handleLocalExpiry(): void {
+    if (authState.value !== "pending" || isAuthenticated.value) return;
+    applyExpired();
   }
 
   function connectPairingSocket(): void {
@@ -175,14 +260,28 @@ export function useDeviceAuth() {
     }
   }
 
-  async function createSession(signal?: AbortSignal): Promise<void> {
+  async function createSession(
+    signal?: AbortSignal,
+    options?: { auto?: boolean },
+  ): Promise<void> {
+    const isAuto = options?.auto === true;
+    ensureVisibilityListener();
+    if (!isAuto) {
+      autoRetryCount = 0;
+      clearAutoRegenTimer();
+    } else if (isCreatingSession) {
+      return;
+    }
+
+    const myGeneration = ++sessionGeneration;
+    isCreatingSession = true;
     isConfirmingDisconnect.value = false;
     disconnectError.value = "";
     closePairingSocket();
     closeDeviceSocket();
     try {
       authState.value = "loading";
-      statusMessage.value = "Generating session ID...";
+      statusMessage.value = isAuto ? "Generating a new pairing code…" : "Generating session ID...";
       sessionId.value = "";
       shortCode.value = "";
       qrSvg.value = "";
@@ -190,7 +289,10 @@ export function useDeviceAuth() {
 
       const body = await createDeviceSessionApi(generateSessionIdHex(), signal);
       signal?.throwIfAborted();
+      if (myGeneration !== sessionGeneration || isAuthenticated.value) return;
 
+      autoRetryCount = 0;
+      clearAutoRegenTimer();
       sessionId.value = body.session_id;
       shortCode.value = body.short_code || deriveShortCode(body.session_id);
       qrSvg.value = body.qr_svg;
@@ -201,14 +303,35 @@ export function useDeviceAuth() {
       logger.info("auth", "Device pairing session created", {
         sessionId: body.session_id.slice(0, 8),
         shortCode: shortCode.value,
+        auto: isAuto,
       });
     } catch (err) {
-      authState.value = "error";
+      if (myGeneration !== sessionGeneration || isAuthenticated.value) return;
       const message = signal?.aborted
         ? "Connection timed out. Try again."
         : err instanceof Error ? err.message : "Failed to initialize pairing session";
-      statusMessage.value = message;
       logger.error("auth", "Error creating session", message);
+
+      if (isAuto) {
+        autoRetryCount += 1;
+        if (autoRetryCount < MAX_AUTO_REGEN_RETRIES) {
+          authState.value = "expired";
+          statusMessage.value = "Retrying pairing code generation…";
+          isCreatingSession = false;
+          scheduleAutoRegen(false);
+          return;
+        }
+        authState.value = "error";
+        statusMessage.value = autoRegenExhaustedMessage;
+        return;
+      }
+
+      authState.value = "error";
+      statusMessage.value = message;
+    } finally {
+      if (myGeneration === sessionGeneration) {
+        isCreatingSession = false;
+      }
     }
   }
 
@@ -319,6 +442,8 @@ export function useDeviceAuth() {
     }
 
     closeDeviceSocket();
+    clearAutoRegenTimer();
+    autoRetryCount = 0;
     removeStoredDeviceToken();
     user.value = null;
     authState.value = "idle";
@@ -344,6 +469,7 @@ export function useDeviceAuth() {
     subscribeDeviceSocket,
     init,
     createSession,
+    handleLocalExpiry,
     checkAuth,
     requestDisconnect,
     cancelDisconnect,
