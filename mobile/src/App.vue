@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from "vue";
+import { computed, nextTick, onMounted, reactive, ref, watch } from "vue";
 import DashboardWidgetPanel from "./components/DashboardWidgetPanel.vue";
 import HorizontalSplitLayout from "./components/HorizontalSplitLayout.vue";
 import DeviceLeftPanel from "./components/DeviceLeftPanel.vue";
@@ -23,6 +23,7 @@ const userId = computed(() => isAuthenticated.value ? user.value?.id : undefined
 const availableWidgets = computed(() => resolveDashboardWidgets(widgets.value, userId.value === undefined ? null : user.value));
 const { layout, panels, layoutSaveFailed, moveWidget: saveWidgetMove, resetLayout: resetSavedLayout } = useWidgetLayout(userId, availableWidgets);
 const selected = reactive<Record<WidgetSide, WidgetKey | null>>({ left: null, right: null });
+const instantCallerSide = ref<WidgetSide>();
 
 const callerSide = computed(() => WIDGET_SIDES.find((side) => panels.value[side].some((widget) => widget.key === "walkie_talkie")));
 const callerGroup = computed(() => {
@@ -46,7 +47,11 @@ watch(panels, (next) => {
 });
 
 watch(caller.incomingSequence, () => {
-  if (callerSide.value) selected[callerSide.value] = "walkie_talkie";
+  const side = callerSide.value;
+  if (!side || selected[side] === "walkie_talkie") return;
+  instantCallerSide.value = side;
+  selected[side] = "walkie_talkie";
+  void nextTick(() => { instantCallerSide.value = undefined; });
 });
 
 onMounted(() => { startWidgetSync(); });
@@ -75,6 +80,7 @@ function resetLayout(): void {
           :key="layout.left.join(',')"
           v-model="selected.left"
           :widgets="panels.left"
+          :skip-transition="instantCallerSide === 'left'"
           @open-settings="showSettingsModal = true"
         />
         <DeviceLeftPanel v-else />
@@ -86,6 +92,7 @@ function resetLayout(): void {
           :key="layout.right.join(',')"
           v-model="selected.right"
           :widgets="panels.right"
+          :skip-transition="instantCallerSide === 'right'"
           @open-settings="showSettingsModal = true"
         />
         <DevicePairingView
