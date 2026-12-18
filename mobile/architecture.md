@@ -63,7 +63,7 @@ mobile/
     │   ├── DeviceLeftPanel.vue    # Left panel pairing guide & unlinked status indicators
     │   ├── DevicePairingSteps.vue # 3-step actionable pairing guide with real-time auto-pairing notice
     │   ├── DeviceLinkedSummary.vue# Active connection summary and 6-month validity badge
-    │   ├── DeviceSettingsModal.vue# Floating settings modal (widget layout, fullscreen, profile, disconnect)
+    │   ├── DeviceSettingsModal.vue# Full-width tabbed Settings page (Layout, Display, Account)
     │   ├── DevicePairingView.vue  # SVG QR code display, 6-char code badge, and refresh button
     │   ├── DeviceAuthorizedMinimalView.vue # Multi-mode Clock & synchronization view (Digital, Analog, Calendar)
     │   ├── clock/
@@ -75,7 +75,8 @@ mobile/
     │   │   ├── WeatherEffects.vue # GPU-accelerated atmospheric visual shaders
     │   │   ├── StockWidget.vue    # Full stock display with live quotes & detail inspection mode
     │   │   ├── WalkieTalkieWidget.vue # Compact Caller / Walkie-talkie live calling interface
-    │   │   └── CallerWaitingModal.vue # Scoped dialog anchored to the panel hosting the Caller widget
+    │   │   ├── CallerWaitingModal.vue # Scoped dialog anchored to the panel hosting the Caller widget
+    │   │   └── SettingsWidget.vue     # Single-button widget that opens the full-width Settings page
     │
     ├── styles/                    # Decoupled stylesheets
     │   ├── theme.css              # @theme inline tokens, :root and .dark CSS variables
@@ -167,7 +168,7 @@ flowchart TD
    - **`layout.ts`**:
      - `SplitRatio`: `"50-50" | "30-70" | "70-30"`.
      - `WidgetSide`: `"left" | "right"`.
-     - `WidgetKey`: `"weather" | "clock" | "walkie_talkie" | "stock"`.
+     - `WidgetKey`: `"weather" | "clock" | "walkie_talkie" | "stock" | "settings"`.
      - `WidgetLayout`: `Record<WidgetSide, WidgetKey[]>`.
      - `WIDGET_SIDES`: `["left", "right"]`.
 
@@ -198,7 +199,7 @@ flowchart TD
 
 6. **`src/styles/` (Modular Styling)**
    - **`theme.css`**: Tailwind CSS v4 color tokens and dark mode overrides.
-   - **`orientation.css`**: Defines `.orientation-locked-container` which applies a 90-degree CSS rotation and fixed positioning when the device is held in portrait mode to guarantee a landscape experience.
+   - **`orientation.css`**: Defines `.orientation-locked-container` with `container: mo-app / size`, applies a 90-degree CSS rotation in portrait mode, and exposes visually remapped `--mo-safe-top/right/bottom/left` CSS custom properties so safe-area insets match the rotated axes. All active components scale via CSS container queries (`@container mo-app`, `mo-panel`, `pairing`, `pairing-left`, `clock-panel`, `weather`, `stock`, `caller`) instead of viewport-relative `vw`/`vh` units or `sm:`/`md:` breakpoints.
 
 ---
 
@@ -238,14 +239,15 @@ sequenceDiagram
 ### 2. Session Creation & Pairing Check
 1. `useDeviceAuth.createSession` generates a 32-hex session ID using `crypto.generateSessionIdHex()`.
 2. Calls `deviceAuthApi.createDeviceSessionApi(sessionId)`.
-3. Backend returns the SVG QR code, 6-character short code, and 15-minute expiration timestamp.
-4. `DevicePairingView` renders the SVG QR code and displays the 6-character short code.
-5. User pairs the device from their web dashboard.
-6. Mobile user clicks **Check for Auth** (or polling triggers `checkAuth()`).
-7. `deviceAuthApi.checkDeviceAuthApi(sessionId)` returns status `"authorized"` with a 6-month token and user details.
-8. Token is persisted in `localStorage` via `deviceStorage.setStoredDeviceToken`.
-9. View automatically transitions to `DeviceAuthorizedView` displaying the user profile.
-10. `useDeviceAuth` establishes a live WebSocket connection via `deviceSocketUrl(token)` to `/api/devices/ws/:token`.
+3. Backend returns the SVG QR code, 6-character short code, and 2-minute (120s) expiration timestamp (`SESSION_TTL_SECS`).
+4. `DevicePairingView` renders the SVG QR code and displays the 6-character short code with a live countdown.
+5. **Auto-regeneration on expiry**: When a pairing session expires — via WebSocket `expired` event, `checkAuth` returning `expired`, or the local countdown reaching `0:00` — `useDeviceAuth` automatically regenerates a fresh session immediately while the tab is visible (pausing when hidden and refreshing on `visibilitychange`). Automatic failure retries are capped at 3 attempts with exponential backoff (`2s → 4s → 8s`), after which the UI stops in `"error"` state for manual Retry. Manual Refresh/Retry resets the retry counter.
+6. User pairs the device from their web dashboard.
+7. Mobile user clicks **Check Status** (or real-time WebSocket push completes authorization automatically).
+8. `deviceAuthApi.checkDeviceAuthApi(sessionId)` returns status `"authorized"` with a 6-month token and user details.
+9. Token is persisted in `localStorage` via `deviceStorage.setStoredDeviceToken`.
+10. View automatically transitions to the widget split layout.
+11. `useDeviceAuth` establishes a live WebSocket connection via `liveDeviceUrl(token)` to `/api/devices/ws/:token`.
 
 ### 3. Self-Disconnect (backend-confirmed)
 1. Tapping **Disconnect Device** (in the left box) opens a two-step confirmation in the left box; no request runs yet.

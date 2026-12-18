@@ -446,7 +446,7 @@ onBeforeUnmount(() => {
 
         <!-- Inspected Symbol Content with Flip Transition -->
         <Transition name="stock-symbol-flip" mode="out-in">
-          <div :key="currentSymbol.symbol" class="mo-stock-detail flex flex-1 flex-col gap-2 min-h-0 overflow-y-auto overscroll-contain">
+          <div :key="currentSymbol.symbol" class="mo-stock-detail flex flex-1 flex-col gap-2 min-h-0 overflow-hidden">
             <p v-if="!currentQuote" class="py-4 text-xs text-zinc-400" role="status">
               Quote unavailable for {{ currentSymbol.symbol }}. Use refresh to try again.
             </p>
@@ -463,18 +463,18 @@ onBeforeUnmount(() => {
                   >
                     {{ formatQuotePrice(currentQuote.price) }}
                   </span>
-                  <span class="text-xs font-bold text-amber-400 font-mono tracking-wider">
+                  <span class="mo-detail-currency text-xs font-bold text-amber-400 font-mono tracking-wider">
                     {{ currentQuote.currency }}
                   </span>
                 </div>
-                <p class="mt-1 text-[10px] uppercase tracking-wider text-zinc-400 font-medium truncate max-w-[200px]">
+                <p class="mo-detail-ticker mt-1 text-[10px] uppercase tracking-wider text-zinc-400 font-medium truncate max-w-[200px]">
                   TICKER // {{ currentQuote.ticker }}
                 </p>
               </div>
 
               <div class="text-right flex flex-col items-end">
                 <div
-                  class="inline-flex items-center gap-1 rounded-xs px-2.5 py-1 text-sm font-black font-mono tracking-tight shadow-md"
+                  class="mo-detail-badge inline-flex items-center gap-1 rounded-xs px-2.5 py-1 text-sm font-black font-mono tracking-tight shadow-md"
                   :class="
                     currentChangePercent === null
                       ? 'bg-zinc-800 text-zinc-400'
@@ -486,7 +486,7 @@ onBeforeUnmount(() => {
                   <component
                     v-if="currentChangePercent !== null"
                     :is="isCurrentPositive ? ArrowUp : ArrowDown"
-                    class="h-4 w-4 stroke-[3]"
+                    class="mo-detail-badge-icon h-4 w-4 stroke-[3]"
                   />
                   <span>
                     {{ selectedPeriod }}
@@ -497,7 +497,7 @@ onBeforeUnmount(() => {
                   </span>
                 </div>
                 <p
-                  class="mt-1 text-xs font-mono font-bold tracking-tight"
+                  class="mo-detail-net mt-1 text-xs font-mono font-bold tracking-tight"
                   :class="
                     currentChangePercent === null
                       ? 'text-zinc-500'
@@ -512,7 +512,7 @@ onBeforeUnmount(() => {
                   </template>
                   <template v-else>--</template>
                 </p>
-                <p class="mt-1 text-[10px] font-mono text-zinc-400">
+                <p class="mo-detail-refreshed mt-1 text-[10px] font-mono text-zinc-400">
                   Refreshed {{ currentQuote?.lastUpdated || "--:--" }}
                 </p>
               </div>
@@ -522,7 +522,7 @@ onBeforeUnmount(() => {
             <div v-if="currentQuote" class="mo-stock-range border border-zinc-800/80 bg-zinc-950/60 rounded-xs p-1.5 mb-1">
               <div class="flex items-center justify-between text-[10px] text-zinc-400 font-mono mb-1">
                 <span><span class="text-zinc-400 font-bold">1D LO:</span> {{ formatQuotePrice(currentQuote.dayLow) }}</span>
-                <span class="text-[9px] uppercase tracking-widest text-amber-400/90 font-bold">
+                <span class="mo-range-spread text-[9px] uppercase tracking-widest text-amber-400/90 font-bold">
                   1D SPREAD {{ formatQuotePrice(daySpread) }}
                 </span>
                 <span><span class="text-zinc-400 font-bold">1D HI:</span> {{ formatQuotePrice(currentQuote.dayHigh) }}</span>
@@ -733,7 +733,7 @@ onBeforeUnmount(() => {
 }
 .mo-stock-loading, .mo-stock-error {
   min-height: 0;
-  overflow-y: auto;
+  overflow: hidden;
 }
 .mo-stock-loading > div > div {
   max-width: 100%;
@@ -742,14 +742,57 @@ onBeforeUnmount(() => {
   .mo-stock-header { font-size: 0.625rem; }
   .mo-stock-header .tracking-wider { letter-spacing: normal; }
 }
-@container stock (max-width: 320px) {
-  .mo-stock-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .mo-stock-hero { flex-direction: column; align-items: flex-start; }
-  .mo-stock-hero > div:last-child { align-items: flex-start; text-align: left; }
+@container stock (max-height: 440px) {
+  .mo-stock-root { padding: 0.45rem; }
+  .mo-stock-view { gap: 0.3rem; padding-bottom: 0.625rem; }
+  .mo-stock-header { padding-bottom: 0.25rem; }
+  .mo-stock-detail { gap: 0.35rem; justify-content: space-between; }
+  .mo-stock-hero {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: nowrap;
+    margin-block: 0;
+    padding: 0.25rem 0.125rem;
+    gap: 0.375rem;
+  }
+  .mo-stock-hero > div:last-child { align-items: flex-end; text-align: right; flex-shrink: 0; }
+  .mo-detail-price { font-size: clamp(1.15rem, 8.5cqw, 1.85rem); }
+  .mo-detail-currency { font-size: 0.65rem; }
+  .mo-detail-ticker,
+  .mo-detail-refreshed,
+  .mo-range-spread { display: none; }
+  .mo-detail-badge { padding: 0.18rem 0.45rem; font-size: 0.68rem; }
+  .mo-detail-badge-icon { width: 0.78rem; height: 0.78rem; }
+  .mo-detail-net { margin-top: 0.15rem; font-size: 0.625rem; }
+  .mo-stock-range { padding: 0.3rem 0.4rem; margin-bottom: 0; }
+  .mo-stock-range > div:first-child { font-size: 0.6rem; margin-bottom: 0.2rem; flex-wrap: nowrap; }
+  .mo-stock-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.25rem;
+    padding-bottom: 0;
+  }
+  .mo-matrix-card { padding: 0.3rem 0.375rem; }
+  .mo-matrix-card span { font-size: 0.55rem; letter-spacing: 0.02em; }
+  .mo-matrix-card p { font-size: 0.68rem; margin-top: 0.1rem; line-height: 1.15; }
+  .mo-stock-tile { padding: 0.3rem; gap: 0.15rem; }
 }
+
 @container stock (max-height: 320px) {
-  .mo-stock-view { gap: 0.25rem; }
+  .mo-stock-root { padding: 0.375rem; }
+  .mo-stock-view { gap: 0.25rem; padding-bottom: 0.625rem; }
+  .mo-stock-detail { gap: 0.25rem; }
+  .mo-detail-price { font-size: clamp(1.1rem, 8cqw, 1.5rem); }
+  .mo-matrix-card { padding: 0.225rem 0.3rem; }
+  .mo-matrix-card span { font-size: 0.5rem; }
+  .mo-matrix-card p { font-size: 0.64rem; }
   .mo-stock-tile { padding: 0.25rem; gap: 0.125rem; }
+}
+
+@container stock (max-width: 270px) {
+  .mo-tile-change { font-size: 0.575rem; padding: 0.1rem 0.25rem; gap: 0.125rem; }
+  .mo-tile-net { font-size: 0.55rem; }
+  .mo-tile-range { font-size: 0.5rem; }
 }
 
 @container stock (min-height: 340px) {

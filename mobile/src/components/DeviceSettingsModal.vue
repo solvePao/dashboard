@@ -1,7 +1,17 @@
 <script setup lang="ts">
-import { onBeforeUnmount, watch } from "vue";
-import { Loader2, LogOut, Maximize, Minimize, Moon, Settings, X } from "@lucide/vue";
-import DeviceLinkedSummary from "./DeviceLinkedSummary.vue";
+import { onBeforeUnmount, ref, watch } from "vue";
+import {
+  ArrowLeft,
+  LayoutGrid,
+  Loader2,
+  LogOut,
+  Maximize,
+  Minimize,
+  Monitor,
+  Moon,
+  ShieldCheck,
+  UserRound,
+} from "@lucide/vue";
 import WidgetLayoutSettings from "./WidgetLayoutSettings.vue";
 import { useDeviceAuth } from "../composables/useDeviceAuth";
 import type { WidgetKey, WidgetSide } from "../types/layout";
@@ -23,6 +33,15 @@ const emit = defineEmits<{
   (e: "move-widget", key: WidgetKey, side: WidgetSide, index: number): void;
   (e: "reset-layout"): void;
 }>();
+
+type SettingsTab = "layout" | "display" | "account";
+const activeTab = ref<SettingsTab>("layout");
+
+const tabs: { id: SettingsTab; label: string; icon: typeof LayoutGrid }[] = [
+  { id: "layout", label: "Layout", icon: LayoutGrid },
+  { id: "display", label: "Display", icon: Monitor },
+  { id: "account", label: "Account", icon: UserRound },
+];
 
 const {
   user,
@@ -60,7 +79,7 @@ watch(
       cancelDisconnect();
     }
   },
-  { immediate: true }
+  { immediate: true },
 );
 
 onBeforeUnmount(() => {
@@ -69,155 +88,356 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div
-    v-if="open && isAuthenticated"
-    class="mo-settings-overlay absolute inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm animate-in fade-in-0 duration-200"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="settings-dialog-title"
-    @touchmove.stop
-    @wheel.stop
-    @click.self="emit('close')"
-  >
+  <Transition name="settings-page">
     <div
-      class="mo-settings-modal flex min-h-0 max-h-full flex-col w-full max-w-sm rounded-2xl border border-border bg-card p-5 text-card-foreground shadow-2xl animate-in zoom-in-95 duration-200"
+      v-if="open && isAuthenticated"
+      class="mo-settings-page fixed inset-0 z-50 flex h-full w-full flex-col bg-background text-foreground overflow-hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="settings-page-title"
+      @touchmove.stop
+      @wheel.stop
     >
-      <!-- Header -->
-      <div class="flex shrink-0 items-center justify-between border-b border-border/80 pb-3">
-        <div class="flex items-center gap-2">
-          <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <Settings class="h-4 w-4" />
-          </span>
-          <h2 id="settings-dialog-title" class="text-sm font-semibold text-foreground">
-            Settings & Device
-          </h2>
+      <!-- Top Bar -->
+      <header class="mo-sp-header flex shrink-0 items-center justify-between gap-3 border-b border-border/80 bg-card/70 backdrop-blur-sm">
+        <div class="flex min-w-0 items-center gap-2.5">
+          <button
+            type="button"
+            class="mo-sp-back inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-border/80 bg-background px-2.5 text-xs font-medium text-foreground transition hover:bg-accent active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            aria-label="Back to dashboard"
+            @click="emit('close')"
+          >
+            <ArrowLeft class="h-4 w-4 shrink-0" />
+            <span class="mo-sp-back-label">Back</span>
+          </button>
+          <h1 id="settings-page-title" class="mo-sp-title truncate font-semibold tracking-tight text-foreground">
+            Settings
+          </h1>
         </div>
-        <button
-          type="button"
-          class="rounded-lg p-1.5 text-muted-foreground transition hover:bg-accent hover:text-foreground"
-          aria-label="Close settings"
-          @click="emit('close')"
-        >
-          <X class="h-4 w-4" />
-        </button>
-      </div>
 
-      <div class="mo-settings-content min-h-0 overflow-y-auto overscroll-contain space-y-4 pt-4">
-        <!-- User Profile & Welcome Banner -->
-        <div v-if="user" class="rounded-xl border border-border/70 bg-primary/5 p-3.5 flex items-center gap-3">
+        <div v-if="user" class="mo-sp-user-chip flex min-w-0 items-center gap-2 rounded-full border border-border/70 bg-background/70 pl-1 pr-2.5 py-0.5">
           <img
             v-if="user.picture_url"
             :src="user.picture_url"
             :alt="user.name || 'User avatar'"
-            class="h-10 w-10 rounded-full border border-primary/20 object-cover shrink-0"
+            class="h-6 w-6 shrink-0 rounded-full object-cover"
           />
-          <div v-else class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary font-bold text-sm">
+          <span v-else class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[11px] font-bold text-primary">
             {{ (user.name || "U").charAt(0).toUpperCase() }}
-          </div>
-          <div class="min-w-0 flex-1 text-xs">
-            <p class="font-semibold text-foreground text-sm truncate">
-              {{ user.name ? `Welcome, ${user.name}` : "Welcome" }}
-            </p>
-            <p v-if="user.email" class="text-muted-foreground text-[11px] truncate">
-              {{ user.email }}
-            </p>
-          </div>
+          </span>
+          <span class="truncate text-xs font-medium text-foreground">{{ user.name || user.email }}</span>
         </div>
+      </header>
 
-        <WidgetLayoutSettings
-          :panels="widgetPanels"
-          :save-failed="layoutSaveFailed"
-          @move="(key, side, index) => emit('move-widget', key, side, index)"
-          @reset="emit('reset-layout')"
-        />
-
-        <div class="rounded-xl border border-border/70 bg-muted/20 p-3.5">
+      <!-- Full-Width Body: Category Sidebar + Workspace -->
+      <div class="mo-sp-body flex min-h-0 flex-1 flex-row overflow-hidden">
+        <!-- Sidebar Navigation -->
+        <nav class="mo-sp-nav flex shrink-0 flex-col gap-1 border-r border-border/70 bg-card/40" aria-label="Settings sections">
           <button
+            v-for="tab in tabs"
+            :key="tab.id"
             type="button"
-            class="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium disabled:opacity-50"
-            :disabled="fullscreenPending || (!fullscreenSupported && !isFullscreen)"
-            @click="emit('toggle-fullscreen')"
+            class="mo-sp-tab flex w-full items-center gap-2.5 rounded-xl font-medium transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            :class="
+              activeTab === tab.id
+                ? 'bg-primary text-primary-foreground shadow-xs'
+                : 'text-muted-foreground hover:bg-accent hover:text-foreground'
+            "
+            :aria-current="activeTab === tab.id ? 'page' : undefined"
+            @click="activeTab = tab.id"
           >
-            <Loader2 v-if="fullscreenPending" class="h-4 w-4 animate-spin" />
-            <component v-else :is="isFullscreen ? Minimize : Maximize" class="h-4 w-4" />
-            <span>{{ fullscreenPending ? 'Changing fullscreen…' : isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen' }}</span>
+            <component :is="tab.icon" class="h-4 w-4 shrink-0" />
+            <span class="truncate">{{ tab.label }}</span>
           </button>
-          <p v-if="fullscreenError || !fullscreenSupported" class="mt-2 text-[11px] text-muted-foreground" role="status">
-            {{ fullscreenError || 'Fullscreen is not available in this browser.' }}
-          </p>
-        </div>
+        </nav>
 
-        <!-- Theme Status -->
-        <div class="flex flex-wrap gap-2 items-center justify-between rounded-xl border border-border/70 bg-muted/20 px-3.5 py-2.5">
-          <div class="text-xs">
-            <p class="font-medium text-foreground">Theme Appearance</p>
-            <p class="text-muted-foreground text-[11px]">Black Theme</p>
-          </div>
-          <div class="inline-flex items-center gap-1.5 rounded-lg border border-border/80 bg-background/60 px-2.5 py-1 text-xs font-medium text-foreground shadow-2xs">
-            <Moon class="h-3.5 w-3.5 text-primary" />
-            <span>Black Mode</span>
-          </div>
-        </div>
+        <!-- Content Area -->
+        <main class="mo-sp-main flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain">
+          <!-- Tab: Layout -->
+          <WidgetLayoutSettings
+            v-if="activeTab === 'layout'"
+            :panels="widgetPanels"
+            :save-failed="layoutSaveFailed"
+            @move="(key, side, index) => emit('move-widget', key, side, index)"
+            @reset="emit('reset-layout')"
+          />
 
-        <!-- Device Linked Status & Disconnect Action -->
-        <div class="rounded-xl border border-border/70 bg-muted/20 p-3.5 space-y-3">
-          <div class="flex items-center justify-between text-xs">
-            <div>
-              <p class="font-medium text-foreground">Device Connection</p>
-              <p class="text-muted-foreground text-[11px]">Active 6-Month Token</p>
+          <!-- Tab: Display -->
+          <section v-else-if="activeTab === 'display'" class="mo-sp-section flex flex-col gap-3" aria-label="Display settings">
+            <div class="mo-sp-card flex items-center justify-between gap-4 rounded-2xl border border-border/80 bg-card">
+              <div class="flex min-w-0 items-center gap-3">
+                <span class="mo-sp-card-icon flex shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                  <Minimize v-if="isFullscreen" class="h-4 w-4" />
+                  <Maximize v-else class="h-4 w-4" />
+                </span>
+                <div class="min-w-0">
+                  <h2 class="mo-sp-card-title font-semibold text-foreground">Fullscreen Mode</h2>
+                  <p class="mo-sp-card-desc text-muted-foreground truncate">
+                    {{
+                      fullscreenError ||
+                      (!fullscreenSupported && !isFullscreen
+                        ? 'Not supported in this browser'
+                        : isFullscreen
+                        ? 'Filling the entire screen'
+                        : 'Hide browser bars for a clean display')
+                    }}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                class="mo-sp-action-btn inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-primary font-semibold text-primary-foreground shadow-xs transition hover:opacity-95 active:scale-95 disabled:opacity-50"
+                :disabled="fullscreenPending || (!fullscreenSupported && !isFullscreen)"
+                @click="emit('toggle-fullscreen')"
+              >
+                <Loader2 v-if="fullscreenPending" class="h-4 w-4 animate-spin" />
+                <span>{{ fullscreenPending ? 'Working…' : isFullscreen ? 'Exit' : 'Enter' }}</span>
+              </button>
             </div>
-          </div>
 
-          <DeviceLinkedSummary />
+            <div class="mo-sp-card flex items-center justify-between gap-4 rounded-2xl border border-border/80 bg-card">
+              <div class="flex min-w-0 items-center gap-3">
+                <span class="mo-sp-card-icon flex shrink-0 items-center justify-center rounded-xl bg-muted text-foreground">
+                  <Moon class="h-4 w-4" />
+                </span>
+                <div class="min-w-0">
+                  <h2 class="mo-sp-card-title font-semibold text-foreground">Appearance</h2>
+                  <p class="mo-sp-card-desc text-muted-foreground truncate">OLED-friendly dark black interface</p>
+                </div>
+              </div>
+              <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border bg-muted/60 px-3 py-1 text-xs font-medium text-foreground">
+                Black Mode
+              </span>
+            </div>
+          </section>
 
-          <div class="pt-1 border-t border-border/60">
-            <button
-              v-if="!isConfirmingDisconnect"
-              type="button"
-              class="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs font-medium text-destructive transition hover:bg-destructive/10"
-              @click="requestDisconnect"
-            >
-              <LogOut class="h-3.5 w-3.5" />
-              <span>Disconnect Device</span>
-            </button>
+          <!-- Tab: Account -->
+          <section v-else class="mo-sp-section flex flex-col gap-3" aria-label="Account and device connection">
+            <!-- Profile & Connection Overview -->
+            <div v-if="user" class="mo-sp-card flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/80 bg-card">
+              <div class="flex min-w-0 items-center gap-3">
+                <img
+                  v-if="user.picture_url"
+                  :src="user.picture_url"
+                  :alt="user.name || 'User avatar'"
+                  class="mo-sp-avatar shrink-0 rounded-full border border-border object-cover"
+                />
+                <div v-else class="mo-sp-avatar flex shrink-0 items-center justify-center rounded-full bg-primary/15 text-base font-bold text-primary">
+                  {{ (user.name || "U").charAt(0).toUpperCase() }}
+                </div>
+                <div class="min-w-0">
+                  <h2 class="mo-sp-card-title font-semibold text-foreground truncate">{{ user.name || "Authorized User" }}</h2>
+                  <p v-if="user.email" class="mo-sp-card-desc text-muted-foreground truncate">{{ user.email }}</p>
+                </div>
+              </div>
 
-            <div v-else class="space-y-2">
-              <p v-if="disconnectError" class="text-[11px] font-medium text-destructive">
-                {{ disconnectError }}
-              </p>
-              <div class="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  :disabled="isDisconnecting"
-                  class="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-destructive px-3 py-2 text-xs font-medium text-white transition hover:bg-destructive/90 disabled:opacity-50"
-                  @click="handleDisconnect"
-                >
-                  <Loader2 v-if="isDisconnecting" class="h-3.5 w-3.5 animate-spin" />
-                  <span>{{ isDisconnecting ? "Disconnecting..." : "Confirm Disconnect" }}</span>
-                </button>
-                <button
-                  type="button"
-                  :disabled="isDisconnecting"
-                  class="inline-flex items-center justify-center rounded-lg border border-border px-3 py-2 text-xs font-medium text-foreground transition hover:bg-accent disabled:opacity-50"
-                  @click="cancelDisconnect"
-                >
-                  Cancel
-                </button>
+              <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                <span class="inline-flex items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-400">
+                  <ShieldCheck class="h-3.5 w-3.5" />
+                  Active
+                </span>
+                <span class="inline-flex items-center rounded-full border border-border bg-muted/60 px-2.5 py-1 text-[11px] font-medium text-foreground">
+                  6-Month Token
+                </span>
               </div>
             </div>
-          </div>
-        </div>
+
+            <!-- Disconnect Device Card -->
+            <div class="mo-sp-card flex flex-col gap-2.5 rounded-2xl border border-destructive/25 bg-destructive/5">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="min-w-0">
+                  <h2 class="mo-sp-card-title font-semibold text-foreground">Disconnect This Device</h2>
+                  <p class="mo-sp-card-desc text-muted-foreground">
+                    Removes the saved token and returns to the QR pairing screen.
+                  </p>
+                </div>
+
+                <button
+                  v-if="!isConfirmingDisconnect"
+                  type="button"
+                  class="mo-sp-action-btn inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-destructive/40 bg-destructive/10 font-semibold text-destructive transition hover:bg-destructive hover:text-white active:scale-95"
+                  @click="requestDisconnect"
+                >
+                  <LogOut class="h-4 w-4 shrink-0" />
+                  <span>Disconnect</span>
+                </button>
+
+                <div v-else class="flex shrink-0 items-center gap-2">
+                  <button
+                    type="button"
+                    :disabled="isDisconnecting"
+                    class="mo-sp-action-btn inline-flex items-center justify-center gap-1.5 rounded-xl bg-destructive font-semibold text-white transition hover:bg-destructive/90 active:scale-95 disabled:opacity-50"
+                    @click="handleDisconnect"
+                  >
+                    <Loader2 v-if="isDisconnecting" class="h-4 w-4 animate-spin shrink-0" />
+                    <span>{{ isDisconnecting ? "Removing…" : "Confirm" }}</span>
+                  </button>
+                  <button
+                    type="button"
+                    :disabled="isDisconnecting"
+                    class="mo-sp-action-btn inline-flex items-center justify-center rounded-xl border border-border bg-background font-medium text-foreground transition hover:bg-accent active:scale-95 disabled:opacity-50"
+                    @click="cancelDisconnect"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+
+              <p v-if="disconnectError" role="alert" class="text-xs font-medium text-destructive">
+                {{ disconnectError }}
+              </p>
+            </div>
+          </section>
+        </main>
       </div>
     </div>
-  </div>
+  </Transition>
 </template>
 
 <style scoped>
-.mo-settings-overlay {
-  padding: max(0.75rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
+.mo-settings-page {
+  container: settings-page / size;
 }
-.mo-settings-content {
+
+.mo-sp-header {
+  padding:
+    max(0.5rem, var(--mo-safe-top, 0px))
+    max(0.875rem, var(--mo-safe-right, 0px))
+    0.5rem
+    max(0.875rem, var(--mo-safe-left, 0px));
+}
+
+.mo-sp-back {
+  min-height: 2.125rem;
+}
+
+.mo-sp-title {
+  font-size: 0.95rem;
+}
+
+.mo-sp-nav {
+  width: clamp(7.25rem, 23cqw, 11.5rem);
+  padding:
+    0.75rem
+    0.625rem
+    max(0.75rem, var(--mo-safe-bottom, 0px))
+    max(0.75rem, var(--mo-safe-left, 0px));
+}
+
+.mo-sp-tab {
+  min-height: 2.5rem;
+  padding: 0 0.75rem;
+  font-size: 0.8rem;
+}
+
+.mo-sp-main {
+  padding:
+    0.75rem
+    max(0.875rem, var(--mo-safe-right, 0px))
+    max(0.75rem, var(--mo-safe-bottom, 0px))
+    0.875rem;
   touch-action: pan-y;
-  scrollbar-gutter: stable;
+}
+
+.mo-sp-card {
+  padding: 0.875rem 1rem;
+}
+
+.mo-sp-card-icon,
+.mo-sp-avatar {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+
+.mo-sp-card-title {
+  font-size: 0.875rem;
+}
+
+.mo-sp-card-desc {
+  font-size: 0.75rem;
+}
+
+.mo-sp-action-btn {
+  min-height: 2.25rem;
+  padding: 0 0.9rem;
+  font-size: 0.78rem;
+}
+
+@container settings-page (max-height: 360px) or (max-width: 600px) {
+  .mo-sp-header {
+    padding:
+      max(0.375rem, var(--mo-safe-top, 0px))
+      max(0.625rem, var(--mo-safe-right, 0px))
+      0.375rem
+      max(0.625rem, var(--mo-safe-left, 0px));
+  }
+
+  .mo-sp-back {
+    min-height: 1.95rem;
+    padding-inline: 0.625rem;
+  }
+
+  .mo-sp-title {
+    font-size: 0.875rem;
+  }
+
+  .mo-sp-nav {
+    width: clamp(6.75rem, 22cqw, 8.75rem);
+    padding:
+      0.5rem
+      0.5rem
+      max(0.5rem, var(--mo-safe-bottom, 0px))
+      max(0.5rem, var(--mo-safe-left, 0px));
+  }
+
+  .mo-sp-tab {
+    min-height: 2.25rem;
+    padding: 0 0.625rem;
+    font-size: 0.75rem;
+  }
+
+  .mo-sp-main {
+    padding:
+      0.5rem
+      max(0.625rem, var(--mo-safe-right, 0px))
+      max(0.5rem, var(--mo-safe-bottom, 0px))
+      0.625rem;
+  }
+
+  .mo-sp-card {
+    padding: 0.65rem 0.75rem;
+    border-radius: 0.875rem;
+  }
+
+  .mo-sp-card-icon,
+  .mo-sp-avatar {
+    width: 2.125rem;
+    height: 2.125rem;
+  }
+
+  .mo-sp-card-title {
+    font-size: 0.8rem;
+  }
+
+  .mo-sp-card-desc {
+    font-size: 0.7rem;
+  }
+
+  .mo-sp-action-btn {
+    min-height: 2rem;
+    padding: 0 0.75rem;
+    font-size: 0.725rem;
+  }
+}
+
+.settings-page-enter-active,
+.settings-page-leave-active {
+  transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.settings-page-enter-from,
+.settings-page-leave-to {
+  opacity: 0;
+  transform: scale(0.985);
 }
 </style>

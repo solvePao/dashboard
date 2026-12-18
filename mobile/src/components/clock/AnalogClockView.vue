@@ -166,10 +166,10 @@ const digitalString = computed(() => {
 <template>
   <div class="mo-analog-clock-root flex h-full w-full flex-col items-center justify-center select-none p-1 my-auto overflow-hidden">
     <!-- SVG Clock Dial -->
-    <div class="relative flex flex-1 items-center justify-center min-h-0 w-full py-0.5">
+    <div class="mo-analog-dial-wrap relative flex flex-1 items-center justify-center min-h-0 min-w-0 w-full py-0.5 overflow-hidden">
       <svg
         viewBox="0 0 200 200"
-        class="h-full max-h-[min(185px,calc(100%-2rem))] aspect-square drop-shadow-sm select-none mx-auto"
+        class="mo-analog-svg h-full w-full max-h-full max-w-full aspect-square drop-shadow-sm select-none mx-auto"
       >
         <!-- Bezel & Background Face -->
         <circle
@@ -299,22 +299,41 @@ const digitalString = computed(() => {
     </div>
 
     <!-- Bottom Controls & Time Readout -->
-    <div class="flex items-center justify-between w-full max-w-xs px-2 pt-1 border-t border-border/30 text-xs shrink-0">
-      <div class="flex items-center gap-1.5 font-mono font-semibold text-foreground">
+    <div class="mo-analog-footer flex items-center justify-between gap-2 w-full max-w-xs px-2 pt-1 border-t border-border/30 shrink-0">
+      <div class="flex items-center gap-1.5 font-mono font-semibold text-foreground truncate">
         <span>{{ digitalString }}</span>
       </div>
 
       <!-- Animation Mode Toggle Button -->
       <button
         type="button"
-        class="inline-flex items-center gap-1 rounded-md border border-border/60 bg-muted/30 px-2 py-0.5 text-[11px] font-medium text-muted-foreground transition hover:bg-accent hover:text-foreground active:scale-95"
-        title="Toggle between Smooth 60fps Sweep and Mechanical 1-second Tick"
+        class="inline-flex shrink-0 items-center gap-1 rounded-md border border-border/60 bg-muted/30 px-2 py-0.5 text-[11px] font-medium text-muted-foreground transition hover:bg-accent hover:text-foreground active:scale-95"
+        :title="smoothAnimation ? 'Smooth 60fps Sweep (click for Mechanical Tick)' : 'Mechanical 1-second Tick (click for Smooth Sweep)'"
+        :aria-label="smoothAnimation ? 'Switch to mechanical tick' : 'Switch to smooth sweep'"
         @click="emit('toggle-animation')"
       >
-        <Sparkles v-if="smoothAnimation" class="h-3 w-3 text-amber-500 animate-pulse" />
-        <Play v-else class="h-3 w-3 text-primary" />
-        <span>{{ smoothAnimation ? "Smooth Sweep" : "Mechanical Tick" }}</span>
+        <Sparkles v-if="smoothAnimation" class="h-3 w-3 text-amber-500 animate-pulse shrink-0" />
+        <Play v-else class="h-3 w-3 text-primary shrink-0" />
+        <span class="mo-analog-mode-label">{{ smoothAnimation ? "Smooth Sweep" : "Mechanical Tick" }}</span>
       </button>
     </div>
   </div>
 </template>
+
+<style scoped>
+.mo-analog-footer {
+  font-size: clamp(0.65rem, min(3.4cqw, 3.8cqh), 0.78rem);
+}
+
+@container clock-panel (max-width: 290px) {
+  .mo-analog-mode-label {
+    display: none;
+  }
+}
+
+@container clock-panel (max-height: 250px) {
+  .mo-analog-footer {
+    display: none;
+  }
+}
+</style>

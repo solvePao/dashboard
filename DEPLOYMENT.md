@@ -10,7 +10,7 @@ Production runs in the Solvepao Research account (`eb7edc81b33d5f40d1f026bfd37f3
 
 ## Tooling and local validation
 
-Use Node 24, PNPM 12.14.0, and a stable Rust toolchain. Each application keeps its own dependency lockfile and workspace.
+Use Node 26, PNPM 12.14.0, and a stable Rust toolchain. Each application keeps its own dependency lockfile and workspace.
 
 ```sh
 pnpm install --frozen-lockfile

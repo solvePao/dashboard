@@ -2,14 +2,15 @@
 
 # Ensure the Rust toolchain is on PATH for wrangler's worker-build step,
 # even when make runs in a shell that never sourced ~/.cargo/env.
-export PATH := $(HOME)/.cargo/bin:$(PATH)
+RUSTUP_BIN := $(if $(wildcard /opt/homebrew/opt/rustup/bin),/opt/homebrew/opt/rustup/bin:)
+export PATH := $(HOME)/.cargo/bin:$(RUSTUP_BIN)$(PATH)
 
 # Suppress Vite native config loader deprecation warning for Vite config files
 export VITE_CONFIG_NATIVE_IGNORE_WARNING := true
 
-NODE_REQUIRED_MAJOR := 24
+NODE_REQUIRED_MAJOR := 26
 
-.PHONY: help start-api deploy-api test-api test-coverage db-schema-local db-schema-prod \
+.PHONY: help start start-api deploy-api test-api test-coverage db-schema-local db-schema-prod \
         start-web start-mobile web mobile start-web-mobile dev dev-all \
         check-node-pnpm install-frontend install-mobile
 
@@ -83,4 +84,6 @@ dev: install-frontend ## Run backend and frontend concurrently
 	@trap 'kill 0' EXIT; (cd backend && npx wrangler dev --local) & (cd frontend && pnpm dev)
 
 dev-all: install-frontend install-mobile ## Run backend, frontend, and mobile concurrently
-	@trap 'kill 0' EXIT; (cd backend && npx wrangler dev --local) & (cd frontend && pnpm dev) & (cd mobile && pnpm dev)
+	@trap 'kill 0' EXIT; (cd backend && npx wrangler dev --local) & (cd frontend && pnpm dev) & (cd mobile && pnpm dev) & wait
+
+start: dev-all ## Run backend, frontend, and mobile concurrently

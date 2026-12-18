@@ -3,7 +3,7 @@ import { WIDGET_SIDES, type WidgetKey, type WidgetLayout, type WidgetSide } from
 import type { DashboardWidget, DashboardWidgetPanels } from "../widgets/registry";
 
 export const DEFAULT_LAYOUT: WidgetLayout = {
-  left: ["weather", "clock"],
+  left: ["weather", "clock", "settings"],
   right: ["walkie_talkie", "stock"],
 };
 

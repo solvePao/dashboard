@@ -528,7 +528,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div
-    class="mo-weather-root relative flex h-full w-full flex-col justify-between overflow-hidden p-4 sm:p-5 text-white shadow-inner transition-colors duration-700 select-none"
+    class="mo-weather-root relative flex h-full w-full flex-col justify-between overflow-hidden text-white shadow-inner transition-colors duration-700 select-none"
     :class="activeCondition ? `bg-gradient-to-br ${activeCondition.gradient}` : 'bg-gradient-to-br from-slate-950 via-zinc-900 to-black'"
     @touchstart.passive="onTouchStart"
     @touchend.passive="onTouchEnd"
@@ -538,7 +538,7 @@ onBeforeUnmount(() => {
     <!-- Background Atmospheric Effects Overlay (Pure CSS animations, z-0) -->
     <WeatherEffects v-if="activeCondition" :effect="activeCondition.effect" />
 
-    <div class="relative z-10 flex-1 w-full h-full overflow-hidden">
+    <div class="relative z-10 flex-1 min-h-0 w-full h-full overflow-hidden">
       <Transition :name="transitionName">
         <div
           :key="currentCityKey"
@@ -547,34 +547,34 @@ onBeforeUnmount(() => {
           <!-- Loading State (if no cached weather available for this city) -->
           <div
             v-if="currentLoading && !currentWeather"
-            class="mo-weather-loading flex h-full flex-col justify-between animate-pulse"
+            class="mo-weather-loading flex h-full min-h-0 flex-col justify-between animate-pulse overflow-hidden"
           >
-            <div class="flex items-center justify-between">
-              <div class="h-4 w-36 rounded-md bg-white/30" />
-              <div class="h-4 w-16 rounded-md bg-white/20" />
+            <div class="flex items-center justify-between gap-2 shrink-0">
+              <div class="h-3.5 w-28 max-w-[60%] rounded-md bg-white/30" />
+              <div class="h-3.5 w-12 rounded-md bg-white/20" />
             </div>
-            <div class="my-auto py-4 flex items-center gap-4">
-              <div class="h-16 w-16 rounded-2xl bg-white/30" />
-              <div class="space-y-2">
-                <div class="h-12 w-28 rounded-lg bg-white/30" />
-                <div class="h-4 w-24 rounded-md bg-white/20" />
+            <div class="my-auto py-2 flex items-center gap-3 min-h-0">
+              <div class="mo-weather-icon-skel rounded-2xl bg-white/30 shrink-0" />
+              <div class="space-y-1.5 min-w-0">
+                <div class="h-9 w-24 rounded-lg bg-white/30" />
+                <div class="h-3.5 w-20 rounded-md bg-white/20" />
               </div>
             </div>
-            <div class="grid grid-cols-3 gap-2">
-              <div v-for="i in 6" :key="i" class="h-14 rounded-xl bg-white/20" />
+            <div class="mo-weather-grid grid grid-cols-3 shrink-0">
+              <div v-for="i in 6" :key="i" class="mo-weather-card-skel rounded-xl bg-white/20" />
             </div>
           </div>
 
           <!-- Error State -->
           <div
             v-else-if="currentError && !currentWeather"
-            class="mo-weather-error flex h-full flex-col items-center justify-center p-4 text-center"
+            class="mo-weather-error flex h-full min-h-0 flex-col items-center justify-center p-3 text-center overflow-hidden"
           >
-            <CloudFog class="h-12 w-12 text-white/60 mb-2" />
-            <p class="text-xs font-medium text-white/90">{{ currentError }}</p>
+            <CloudFog class="h-10 w-10 text-white/60 mb-1.5 shrink-0" />
+            <p class="text-xs font-medium text-white/90 line-clamp-3">{{ currentError }}</p>
             <button
               type="button"
-              class="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-white/20 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-white/30"
+              class="mt-2.5 inline-flex items-center gap-1.5 rounded-lg bg-white/20 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-white/30"
               @click.stop="loadCityWeather(currentCity, true)"
             >
               <RefreshCw class="h-3.5 w-3.5" />
@@ -583,32 +583,32 @@ onBeforeUnmount(() => {
           </div>
 
           <!-- Weather View -->
-          <div v-else-if="currentWeather && activeCondition" class="flex h-full w-full flex-col justify-between">
+          <div v-else-if="currentWeather && activeCondition" class="flex h-full min-h-0 w-full flex-col justify-between overflow-hidden">
             <!-- Top Header -->
-            <div class="mo-weather-header flex items-center justify-between gap-2">
-              <div class="flex min-w-0 items-center gap-1.5 text-xs font-medium text-white/95">
+            <div class="mo-weather-header flex shrink-0 items-center justify-between gap-1.5">
+              <div class="flex min-w-0 items-center gap-1 text-white/95 font-medium">
                 <MapPin class="h-3.5 w-3.5 shrink-0 text-white/80" />
-                <span class="truncate font-semibold tracking-tight">{{ place }}</span>
+                <span class="mo-weather-place truncate font-semibold tracking-tight">{{ place }}</span>
 
                 <!-- Multi-city interactive controls and dots -->
-                <div v-if="citiesList.length > 1" class="flex items-center gap-1 ml-1 shrink-0">
+                <div v-if="citiesList.length > 1" class="flex items-center gap-0.5 ml-0.5 shrink-0">
                   <button
                     type="button"
-                    class="inline-flex items-center justify-center rounded-md p-1 bg-white/15 hover:bg-white/25 active:scale-95 transition text-white"
+                    class="inline-flex items-center justify-center rounded-md p-0.5 bg-white/15 hover:bg-white/25 active:scale-95 transition text-white"
                     aria-label="Previous city"
                     title="Previous city (or swipe right)"
                     @click.stop="prevCity"
                   >
-                    <ChevronLeft class="h-3.5 w-3.5" />
+                    <ChevronLeft class="h-3 w-3" />
                   </button>
 
-                  <div class="flex items-center gap-1 px-0.5">
+                  <div class="mo-weather-city-dots flex items-center gap-1 px-0.5">
                     <button
                       v-for="(item, idx) in citiesList"
                       :key="`${item.city}-${idx}`"
                       type="button"
                       class="h-1.5 rounded-full transition-all duration-300 cursor-pointer"
-                      :class="idx === currentCityIndex ? 'w-4 bg-white shadow-xs' : 'w-1.5 bg-white/40 hover:bg-white/70'"
+                      :class="idx === currentCityIndex ? 'w-3.5 bg-white shadow-xs' : 'w-1.5 bg-white/40 hover:bg-white/70'"
                       :aria-label="item.city"
                       :title="item.city"
                       @click.stop="goToCityIndex(idx)"
@@ -617,23 +617,23 @@ onBeforeUnmount(() => {
 
                   <button
                     type="button"
-                    class="inline-flex items-center justify-center rounded-md p-1 bg-white/15 hover:bg-white/25 active:scale-95 transition text-white"
+                    class="inline-flex items-center justify-center rounded-md p-0.5 bg-white/15 hover:bg-white/25 active:scale-95 transition text-white"
                     aria-label="Next city"
                     title="Next city (or swipe left)"
                     @click.stop="nextCity"
                   >
-                    <ChevronRight class="h-3.5 w-3.5" />
+                    <ChevronRight class="h-3 w-3" />
                   </button>
                 </div>
               </div>
 
-              <div class="flex items-center gap-1.5 shrink-0">
-                <span class="text-[10px] font-medium text-white/70">
+              <div class="flex items-center gap-1 shrink-0">
+                <span class="mo-weather-updated text-[10px] font-medium text-white/70">
                   {{ currentWeather.lastUpdated }}
                 </span>
                 <button
                   type="button"
-                  class="rounded-lg p-1.5 text-white/80 transition hover:bg-white/20 hover:text-white"
+                  class="rounded-lg p-1 text-white/80 transition hover:bg-white/20 hover:text-white"
                   aria-label="Refresh weather"
                   title="Refresh weather (auto-refreshes every 30m)"
                   :disabled="currentLoading"
@@ -645,37 +645,37 @@ onBeforeUnmount(() => {
             </div>
 
             <!-- Main Hero Section -->
-            <div class="mo-weather-hero my-auto flex items-center justify-between gap-4 py-1">
-              <div class="flex items-center gap-3 sm:gap-4">
+            <div class="mo-weather-hero my-auto flex min-h-0 items-center justify-between gap-2">
+              <div class="flex min-w-0 items-center gap-2">
                 <component
                   :is="activeCondition.icon"
-                  class="h-14 w-14 sm:h-16 sm:w-16 shrink-0 text-white drop-shadow-md"
+                  class="mo-weather-hero-icon shrink-0 text-white drop-shadow-md"
                 />
-                <div>
-                  <div class="flex items-baseline gap-1.5">
-                    <span class="text-5xl sm:text-6xl font-black tracking-tight leading-none drop-shadow-sm">
+                <div class="min-w-0">
+                  <div class="flex items-baseline gap-1">
+                    <span class="mo-weather-temp font-black tracking-tight leading-none drop-shadow-sm">
                       {{ Math.round(currentWeather.temperature) }}°
                     </span>
                   </div>
-                  <p class="mt-1 text-xs font-semibold text-white/95 drop-shadow-xs">
+                  <p class="mo-weather-cond truncate font-semibold text-white/95 drop-shadow-xs">
                     {{ activeCondition.label }}
                   </p>
                 </div>
               </div>
 
-              <div class="text-right flex flex-col items-end gap-1.5 shrink-0">
-                <div class="inline-flex items-center gap-1.5 rounded-full bg-white/20 border border-white/25 px-3 py-1 text-xs font-semibold backdrop-blur-xs shadow-xs text-white">
-                  <Thermometer class="h-3.5 w-3.5 text-white/90" />
+              <div class="text-right flex flex-col items-end gap-1 shrink-0">
+                <div class="mo-weather-feels inline-flex items-center gap-1 rounded-full bg-white/20 border border-white/25 font-semibold backdrop-blur-xs shadow-xs text-white">
+                  <Thermometer class="h-3 w-3 text-white/90 shrink-0" />
                   <span>Feels {{ Math.round(currentWeather.apparentTemperature) }}°</span>
                 </div>
-                <div class="flex items-center gap-1.5 text-xs sm:text-sm font-bold text-white tracking-wide pr-0.5 drop-shadow-xs">
+                <div class="mo-weather-hilow flex items-center gap-1 font-bold text-white tracking-wide pr-0.5 drop-shadow-xs">
                   <span class="inline-flex items-center gap-0.5 text-white/95">
-                    <span class="text-[10px] sm:text-xs font-semibold opacity-75">H:</span>
+                    <span class="opacity-75 font-semibold">H:</span>
                     <span>{{ Math.round(currentWeather.highToday) }}°</span>
                   </span>
                   <span class="opacity-40">·</span>
                   <span class="inline-flex items-center gap-0.5 text-white/95">
-                    <span class="text-[10px] sm:text-xs font-semibold opacity-75">L:</span>
+                    <span class="opacity-75 font-semibold">L:</span>
                     <span>{{ Math.round(currentWeather.lowToday) }}°</span>
                   </span>
                 </div>
@@ -683,76 +683,76 @@ onBeforeUnmount(() => {
             </div>
 
             <!-- Rich Metrics Grid (3 columns x 2 rows) -->
-            <div class="mo-weather-grid grid grid-cols-3 gap-2 pb-3">
+            <div class="mo-weather-grid grid shrink-0 grid-cols-3">
               <!-- Wind -->
-              <div class="rounded-xl border border-white/15 bg-white/10 dark:bg-black/20 p-2 sm:p-2.5 backdrop-blur-xs flex flex-col justify-between">
-                <div class="flex items-center justify-between text-white/75">
-                  <span class="text-[10px] font-medium uppercase tracking-wider">Wind</span>
-                  <Wind class="h-3.5 w-3.5" />
+              <div class="mo-weather-card rounded-xl border border-white/15 bg-white/10 dark:bg-black/20 backdrop-blur-xs flex flex-col justify-between min-w-0">
+                <div class="flex items-center justify-between gap-1 text-white/75">
+                  <span class="mo-weather-metric-label truncate font-medium uppercase tracking-wider">Wind</span>
+                  <Wind class="mo-weather-metric-icon shrink-0" />
                 </div>
-                <div class="mt-1">
-                  <p class="text-xs sm:text-sm font-bold leading-tight">{{ Math.round(currentWeather.windSpeed) }} km/h</p>
-                  <p class="text-[10px] text-white/70">{{ currentWeather.windCardinal }}</p>
+                <div class="mo-weather-metric-body">
+                  <p class="mo-weather-metric-val truncate font-bold leading-tight">{{ Math.round(currentWeather.windSpeed) }} km/h</p>
+                  <p class="mo-weather-metric-sub truncate text-white/70">{{ currentWeather.windCardinal }}</p>
                 </div>
               </div>
 
               <!-- Humidity -->
-              <div class="rounded-xl border border-white/15 bg-white/10 dark:bg-black/20 p-2 sm:p-2.5 backdrop-blur-xs flex flex-col justify-between">
-                <div class="flex items-center justify-between text-white/75">
-                  <span class="text-[10px] font-medium uppercase tracking-wider">Humidity</span>
-                  <Droplets class="h-3.5 w-3.5" />
+              <div class="mo-weather-card rounded-xl border border-white/15 bg-white/10 dark:bg-black/20 backdrop-blur-xs flex flex-col justify-between min-w-0">
+                <div class="flex items-center justify-between gap-1 text-white/75">
+                  <span class="mo-weather-metric-label truncate font-medium uppercase tracking-wider">Humidity</span>
+                  <Droplets class="mo-weather-metric-icon shrink-0" />
                 </div>
-                <div class="mt-1">
-                  <p class="text-xs sm:text-sm font-bold leading-tight">{{ Math.round(currentWeather.humidity) }}%</p>
-                  <p class="text-[10px] text-white/70">Relative</p>
+                <div class="mo-weather-metric-body">
+                  <p class="mo-weather-metric-val truncate font-bold leading-tight">{{ Math.round(currentWeather.humidity) }}%</p>
+                  <p class="mo-weather-metric-sub truncate text-white/70">Relative</p>
                 </div>
               </div>
 
               <!-- Rain / Precip -->
-              <div class="rounded-xl border border-white/15 bg-white/10 dark:bg-black/20 p-2 sm:p-2.5 backdrop-blur-xs flex flex-col justify-between">
-                <div class="flex items-center justify-between text-white/75">
-                  <span class="text-[10px] font-medium uppercase tracking-wider">Rain</span>
-                  <CloudRain class="h-3.5 w-3.5" />
+              <div class="mo-weather-card rounded-xl border border-white/15 bg-white/10 dark:bg-black/20 backdrop-blur-xs flex flex-col justify-between min-w-0">
+                <div class="flex items-center justify-between gap-1 text-white/75">
+                  <span class="mo-weather-metric-label truncate font-medium uppercase tracking-wider">Rain</span>
+                  <CloudRain class="mo-weather-metric-icon shrink-0" />
                 </div>
-                <div class="mt-1">
-                  <p class="text-xs sm:text-sm font-bold leading-tight">{{ currentWeather.precipitationProbability }}%</p>
-                  <p class="text-[10px] text-white/70">{{ currentWeather.precipitation }} mm</p>
+                <div class="mo-weather-metric-body">
+                  <p class="mo-weather-metric-val truncate font-bold leading-tight">{{ currentWeather.precipitationProbability }}%</p>
+                  <p class="mo-weather-metric-sub truncate text-white/70">{{ currentWeather.precipitation }} mm</p>
                 </div>
               </div>
 
               <!-- UV Index -->
-              <div class="rounded-xl border border-white/15 bg-white/10 dark:bg-black/20 p-2 sm:p-2.5 backdrop-blur-xs flex flex-col justify-between">
-                <div class="flex items-center justify-between text-white/75">
-                  <span class="text-[10px] font-medium uppercase tracking-wider">UV Index</span>
-                  <Sun class="h-3.5 w-3.5" />
+              <div class="mo-weather-card rounded-xl border border-white/15 bg-white/10 dark:bg-black/20 backdrop-blur-xs flex flex-col justify-between min-w-0">
+                <div class="flex items-center justify-between gap-1 text-white/75">
+                  <span class="mo-weather-metric-label truncate font-medium uppercase tracking-wider">UV</span>
+                  <Sun class="mo-weather-metric-icon shrink-0" />
                 </div>
-                <div class="mt-1">
-                  <p class="text-xs sm:text-sm font-bold leading-tight">{{ Math.round(currentWeather.uvIndex) }}</p>
-                  <p class="text-[10px] text-white/70">{{ uvCategory(currentWeather.uvIndex) }}</p>
+                <div class="mo-weather-metric-body">
+                  <p class="mo-weather-metric-val truncate font-bold leading-tight">{{ Math.round(currentWeather.uvIndex) }}</p>
+                  <p class="mo-weather-metric-sub truncate text-white/70">{{ uvCategory(currentWeather.uvIndex) }}</p>
                 </div>
               </div>
 
               <!-- AQI (Air Quality Index) -->
-              <div class="rounded-xl border border-white/15 bg-white/10 dark:bg-black/20 p-2 sm:p-2.5 backdrop-blur-xs flex flex-col justify-between">
-                <div class="flex items-center justify-between text-white/75">
-                  <span class="text-[10px] font-medium uppercase tracking-wider">Air Quality</span>
-                  <Activity class="h-3.5 w-3.5" />
+              <div class="mo-weather-card rounded-xl border border-white/15 bg-white/10 dark:bg-black/20 backdrop-blur-xs flex flex-col justify-between min-w-0">
+                <div class="flex items-center justify-between gap-1 text-white/75">
+                  <span class="mo-weather-metric-label truncate font-medium uppercase tracking-wider">AQI</span>
+                  <Activity class="mo-weather-metric-icon shrink-0" />
                 </div>
-                <div class="mt-1">
-                  <p class="text-xs sm:text-sm font-bold leading-tight">{{ currentWeather.aqi?.aqi ?? "--" }}</p>
-                  <p class="text-[10px] text-white/70 truncate">{{ currentWeather.aqi?.category ?? "AQI" }}</p>
+                <div class="mo-weather-metric-body">
+                  <p class="mo-weather-metric-val truncate font-bold leading-tight">{{ currentWeather.aqi?.aqi ?? "--" }}</p>
+                  <p class="mo-weather-metric-sub truncate text-white/70">{{ currentWeather.aqi?.category ?? "AQI" }}</p>
                 </div>
               </div>
 
               <!-- Sunrise / Sunset -->
-              <div class="rounded-xl border border-white/15 bg-white/10 dark:bg-black/20 p-2 sm:p-2.5 backdrop-blur-xs flex flex-col justify-between">
-                <div class="flex items-center justify-between text-white/75">
-                  <span class="text-[10px] font-medium uppercase tracking-wider">Sun</span>
-                  <Sunrise class="h-3.5 w-3.5" />
+              <div class="mo-weather-card rounded-xl border border-white/15 bg-white/10 dark:bg-black/20 backdrop-blur-xs flex flex-col justify-between min-w-0">
+                <div class="flex items-center justify-between gap-1 text-white/75">
+                  <span class="mo-weather-metric-label truncate font-medium uppercase tracking-wider">Sun</span>
+                  <Sunrise class="mo-weather-metric-icon shrink-0" />
                 </div>
-                <div class="mt-1">
-                  <p class="text-xs sm:text-sm font-bold leading-tight">{{ currentWeather.sunrise }}</p>
-                  <p class="text-[10px] text-white/70">Set {{ currentWeather.sunset }}</p>
+                <div class="mo-weather-metric-body">
+                  <p class="mo-weather-metric-val truncate font-bold leading-tight">{{ currentWeather.sunrise }}</p>
+                  <p class="mo-weather-metric-sub truncate text-white/70">Set {{ currentWeather.sunset }}</p>
                 </div>
               </div>
             </div>
@@ -764,6 +764,100 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.mo-weather-root {
+  container: weather / size;
+  padding: clamp(0.5rem, 3cqh, 1.25rem) clamp(0.5rem, 3cqw, 1.25rem);
+}
+
+.mo-weather-place {
+  font-size: clamp(0.7rem, min(3.8cqw, 3.8cqh), 0.85rem);
+}
+
+.mo-weather-hero {
+  padding-block: clamp(0.125rem, 1.5cqh, 0.5rem);
+}
+
+.mo-weather-hero-icon,
+.mo-weather-icon-skel {
+  width: clamp(2.125rem, min(16cqw, 20cqh), 4rem);
+  height: clamp(2.125rem, min(16cqw, 20cqh), 4rem);
+}
+
+.mo-weather-temp {
+  font-size: clamp(1.85rem, min(15.5cqw, 19cqh), 3.75rem);
+}
+
+.mo-weather-cond {
+  margin-top: 0.125rem;
+  font-size: clamp(0.625rem, min(3.2cqw, 3.5cqh), 0.78rem);
+}
+
+.mo-weather-feels {
+  padding: clamp(0.15rem, 0.8cqh, 0.25rem) clamp(0.45rem, 2.2cqw, 0.75rem);
+  font-size: clamp(0.625rem, min(3cqw, 3.4cqh), 0.75rem);
+}
+
+.mo-weather-hilow {
+  font-size: clamp(0.65rem, min(3.4cqw, 3.6cqh), 0.85rem);
+}
+
+.mo-weather-grid {
+  gap: clamp(0.25rem, 1.6cqh, 0.5rem);
+  padding-bottom: clamp(0.5rem, 2.5cqh, 0.875rem);
+}
+
+.mo-weather-card {
+  padding: clamp(0.25rem, 1.8cqh, 0.625rem) clamp(0.35rem, 2cqw, 0.625rem);
+  border-radius: clamp(0.5rem, 2.2cqh, 0.75rem);
+}
+
+.mo-weather-card-skel {
+  height: clamp(2.35rem, 16cqh, 3.75rem);
+}
+
+.mo-weather-metric-label {
+  font-size: clamp(0.55rem, min(2.6cqw, 2.8cqh), 0.65rem);
+}
+
+.mo-weather-metric-icon {
+  width: clamp(0.7rem, 3.8cqh, 0.875rem);
+  height: clamp(0.7rem, 3.8cqh, 0.875rem);
+}
+
+.mo-weather-metric-body {
+  margin-top: clamp(0.1rem, 0.8cqh, 0.25rem);
+}
+
+.mo-weather-metric-val {
+  font-size: clamp(0.68rem, min(3.4cqw, 3.8cqh), 0.875rem);
+}
+
+.mo-weather-metric-sub {
+  font-size: clamp(0.55rem, min(2.6cqw, 2.8cqh), 0.65rem);
+}
+
+@container weather (max-width: 320px) {
+  .mo-weather-updated,
+  .mo-weather-city-dots {
+    display: none;
+  }
+}
+
+@container weather (max-height: 320px) {
+  .mo-weather-metric-sub {
+    display: none;
+  }
+  .mo-weather-card {
+    padding: 0.25rem 0.375rem;
+  }
+}
+
+@container weather (max-height: 255px) {
+  .mo-weather-cond {
+    display: none;
+  }
+}
+
 /* High-performance directional horizontal slide transitions */
 .h-slide-left-enter-active,
 .h-slide-left-leave-active,

@@ -59,10 +59,10 @@ frontend/
     │   ├── SignInPrompt.vue       # Unauthenticated callout banner
     │   ├── ConnectedDevicesList.vue# Container for paired mobile devices list
     │   ├── DeviceItemRow.vue      # Individual paired device row with manage and re-pair actions
-    │   ├── DeviceManageView.vue   # Mobile phone configuration view with device details, Walkie-talkie feature card, and screen widgets (Weather cities, Stock watchlist & performance period)
-    │   ├── WalkieTalkieSettings.vue# Dedicated feature card for mobile phone walkie-talkie groups, code admission, and members
+    │   ├── DeviceManageView.vue   # Mobile phone configuration view with unified Device Widgets (Weather cities, Stock watchlist & performance period, and Caller groups)
+    │   ├── WalkieTalkieSettings.vue# Caller groups panel rendered inside the Device Widgets Caller row, using AppDialog variant="drawer" for group/device panels
     │   ├── CityPickerModal.vue    # Search and select city modal for Weather widget
-    │   ├── StockPickerModal.vue   # Freeform ticker input & live verification modal for Stock widget
+    │   ├── StockPickerModal.vue   # All-markets stock/index/crypto search & currency pair picker modal for Stock widget
     │   ├── AddDeviceModal.vue     # Dialog for pairing new mobile devices
     │   ├── RepairDeviceModal.vue  # Dialog for re-pairing and restoring existing mobile devices
     │   ├── DeviceCodeForm.vue     # 6-character pairing code input form
@@ -185,16 +185,17 @@ flowchart TD
 5. **`src/components/` (UI Presentation Layer)**
    - **`App.vue`**: Declarative shell displaying `TopNavbar`, `UserProfileCard` or `WelcomePage`, `ConnectedDevicesList`, and `AppFooter`. Handles viewport safe-areas and responsive padding.
    - **`AppFooter.vue`**: Subtle static footer presenting the build git commit version with bottom safe-area offset (`pb-safe`).
-   - **`AppDialog.vue`**: Universal dialog shell that automatically renders as a native **Bottom Sheet** on phone viewports (`< sm`, with safe-area bottom padding and drag handle) and a centered modal dialog on desktop (`>= sm`).
+   - **`AppDialog.vue`**: Universal dialog shell (`variant="dialog" | "drawer"`) that renders a mobile **Bottom Sheet** on `< sm`, and either a centered modal (`dialog`) or a full-height right-side sticky-header drawer (`drawer`) on desktop (`>= sm`).
    - **`AddDeviceModal.vue` / `RepairDeviceModal.vue`**: Dialogs for pairing new devices and re-authorizing existing devices with 44px touch targets.
    - **`ConnectedDevicesList.vue`**: Container for paired mobile devices with responsive header layout.
    - **`DeviceItemRow.vue`**: Device card featuring 2-button bottom action grid on mobile screens for thumb-friendly Re-pair and Manage workflows.
-   - **`DeviceManageView.vue`**: Manage sheet with touch-friendly widget controls, full-width mobile revoke button, and responsive chip tags.
-   - **`WalkieTalkieSettings.vue`**: Dedicated Walkie-talkie configuration card featuring responsive mobile cards with $\ge 44\text{px}$ touch action bars, 6-box segmented PIN input with auto-advance and paste support, sticky-header bottom sheets with safe-area padding (`pb-safe`), and inline member removal confirmation.
+   - **`DeviceManageView.vue`**: Manage view with reactive `useDeviceWidgets` token handling and a unified **Device Widgets** list containing Weather, Stocks & Markets, and Caller (`walkie_talkie`). Caller remains visible with a disabled banner when toggled off.
+   - **`WalkieTalkieSettings.vue`**: Caller groups management panel embedded inside the Device Widgets Caller row, using portaled `<AppDialog variant="drawer">` panels for Create, Manage, Add device (6-box segmented PIN input), Rename, and Delete with inline error alerts and non-truncated mobile member status rows.
+   - **`StockPickerModal.vue`**: Unified **All Markets** stock/crypto/index search and Currency Pair picker (without market filter pills or Popular Pairs chips), with responsive mobile stacking for the From/Swap/To selectors.
 
 6. **`src/styles/` (Modular Styling)**
    - **`theme.css`**: Tailwind CSS v4 `@theme inline` palette mappings, `:root` light mode variables, `.dark` mode variables, and safe-area inset custom properties (`--safe-area-top`, `--safe-area-bottom`, `--safe-area-left`, `--safe-area-right`).
-   - **`components.css`**: Reusable component classes (`.nav-link`, `.nav-link-active`, `.pb-safe`, `.pt-safe`, `.touch-target`, `.no-scrollbar`).
+   - **`components.css`**: Reusable component classes (`.nav-link`, `.nav-link-active`, `.touch-target`, `.no-scrollbar`) and Tailwind v4 `@utility` safe-area rules (`pb-safe`, `pt-safe`).
    - **`style.css`**: Core entry point importing Google Fonts, Tailwind, animate-css, and child stylesheets.
 
 ---
@@ -230,7 +231,7 @@ flowchart TD
 4. On success, `useDevices.fetchDevices` updates device status and the modal automatically dismisses.
 
 ### Widget & Mobile Viewport Enhancements
-- **Walkie-talkie Widget Discovery**: Walkie-talkie is registered in `WIDGET_REGISTRY` (`src/widgets/registry.ts`) and is optionally enabled from the "Add widget" dropdown in `DeviceManageView.vue` rather than being displayed on every device by default.
+- **Unified Device Widgets**: Weather, Stocks & Markets, and Caller (`walkie_talkie`) are registered in `WIDGET_REGISTRY` (`src/widgets/registry.ts`) and rendered inside one **Device Widgets** list in `DeviceManageView.vue` (added via the "Add widget" dropdown).
 - **Mobile Viewport Scrolling**: Mobile layout uses dynamic viewport height units (`100dvh`), `pb-safe`, and generous bottom margin (`pb-28 sm:pb-10`) to ensure content is fully scrollable past mobile browser bars.
 - **Upward Slide Dialogs**: `AppDialog.vue` renders mobile sheets with native upward slide animations (`slide-in-from-bottom` / `slide-out-to-bottom`) and blurred overlays.
 

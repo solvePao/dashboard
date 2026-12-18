@@ -67,7 +67,7 @@ defineExpose({
         v-model="deviceName"
         type="text"
         placeholder="Mobile Device"
-        class="fe-codeform-name-input w-full rounded-lg border border-input bg-background px-3 py-1.5 text-xs text-foreground shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        class="fe-codeform-name-input w-full min-h-[44px] sm:min-h-0 rounded-lg border border-input bg-background px-3 py-2 sm:py-1.5 text-base sm:text-xs text-foreground shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       />
     </div>
 
