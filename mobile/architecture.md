@@ -269,6 +269,7 @@ sequenceDiagram
 - **Clock Sizing & Centering**: Analog Clock, Digital Clock (using fluid `clamp()` typography), and Month Calendar are centered vertically and horizontally, avoiding overflow on small viewports.
 - **Weather Widget Hero**: High, Low, and Feels Like are stacked right-aligned with enlarged font and pill badges for clear readability.
 - **Stock Widget Terminal Cleanup**: Removed legacy `BBG` / `MATRIX` tags and bottom command bars; simplified interval dropdown labels to concise forms (`1D`, `5D`, `1M`, etc.); replaced live text near the status indicator with a clean pulsing green dot.
+- **Caller Widget Fluid Scaling**: Replaced fixed Tailwind sizes and the single `340px` breakpoint across `WalkieTalkieWidget`, `CallerFeaturedInvitation`, `CallerInvitations`, and `WalkieAvatarCluster` with `clamp(..., min(cqw, cqh), ...)` container-query scaling inside the `caller` container (keeping `overflow-y-auto` strictly as a fallback for unusually long lists/alerts). Side-docks call actions vertically on wide-short panels (`min-width: 340px` & `max-height: 380px`, or `min-width: 290px` & `max-height: 280px`) and hides the non-essential footnote when space is tight (`max-height: 360px` or `max-width: 320px`).
 
 ---
 
