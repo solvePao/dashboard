@@ -20,6 +20,9 @@ env:
   WRANGLER_SEND_METRICS: 'false'
   CARGO_BUILD_JOBS: '2'
   CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '1'
+  GIT_CONFIG_COUNT: '1'
+  GIT_CONFIG_KEY_0: init.defaultBranch
+  GIT_CONFIG_VALUE_0: main
 
 jobs:
   build:
@@ -42,7 +45,7 @@ jobs:
           /tmp/rustup-init -y --profile minimal --default-toolchain stable --target wasm32-unknown-unknown
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
           export PATH="$HOME/.cargo/bin:$PATH"
-          npm install --global pnpm@12.30.1
+          npm install --global --allow-scripts=pnpm pnpm@12.30.1
       - uses: actions/checkout@v7
       - name: Trust checked out repository for Git
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
@@ -57,7 +60,7 @@ jobs:
         run: echo "path=$(pnpm store path)" >> "$GITHUB_OUTPUT"
       - name: Cache pnpm store
         id: pnpm-store-cache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v6
         with:
           path: ${{ steps.pnpm-store.outputs.path }}
           key: pnpm-store-v12-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'frontend/pnpm-lock.yaml', 'mobile/pnpm-lock.yaml') }}
@@ -65,7 +68,7 @@ jobs:
             pnpm-store-v12-${{ runner.os }}-
       - name: Cache worker build tool
         id: worker-build-cache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v6
         with:
           path: |
             ~/.cargo/bin/worker-build
@@ -78,7 +81,7 @@ jobs:
         run: |
           export PATH="$HOME/.cargo/bin:$PATH"
           bash scripts/run-parallel.sh \
-            'cargo install worker-build --version 0.9.0 --locked' \
+            'cargo install worker-build --version 0.9.0' \
             'pnpm install --frozen-lockfile --prefer-offline' \
             'pnpm --dir frontend install --frozen-lockfile --prefer-offline' \
             'pnpm --dir mobile install --frozen-lockfile --prefer-offline'
@@ -90,14 +93,14 @@ jobs:
             'pnpm build:mobile'
           pnpm build:api
       - name: Save pnpm store cache
-        if: always() && steps.install-build-tools.outcome == 'success' && steps.pnpm-store-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.install-build-tools.outcome == 'success' && steps.pnpm-store-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
         with:
           path: ${{ steps.pnpm-store.outputs.path }}
           key: pnpm-store-v12-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'frontend/pnpm-lock.yaml', 'mobile/pnpm-lock.yaml') }}
       - name: Save worker build tool cache
-        if: always() && steps.install-build-tools.outcome == 'success' && steps.worker-build-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.install-build-tools.outcome == 'success' && steps.worker-build-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
         with:
           path: |
             ~/.cargo/bin/worker-build

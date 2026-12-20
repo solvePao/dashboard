@@ -7,6 +7,7 @@ minimumReleaseAgeExclude:
   - "@dotenvx/providers@0.3.8"
   - hono@4.13.20
 overrides:
+  "vue-metamorph@3>postcss-styl": "-"
   decode-uri-component: 0.5.1
   "glob@11": 14.0.9
   "glob@14": 14.0.9
