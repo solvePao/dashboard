@@ -92,9 +92,9 @@ const totalDaysInYear = computed(() => {
     >
       <div class="mo-digital-time flex items-baseline font-mono font-extrabold tracking-tight text-foreground leading-none">
         <span>{{ hours }}</span>
-        <span class="animate-pulse text-primary mx-0.5 opacity-80">:</span>
+        <span class="text-primary mx-0.5 opacity-80">:</span>
         <span>{{ minutes }}</span>
-        <span class="animate-pulse text-primary mx-0.5 opacity-80">:</span>
+        <span class="text-primary mx-0.5 opacity-80">:</span>
         <span class="mo-digital-seconds text-foreground/80 font-semibold leading-none">{{ seconds }}</span>
       </div>
 
