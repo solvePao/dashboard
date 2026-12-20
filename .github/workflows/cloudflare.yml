@@ -1,6 +1,9 @@
 name: Dashboard CI
 
 on:
+  push:
+    branches:
+      - main
   pull_request:
   merge_group:
 
@@ -46,6 +49,16 @@ jobs:
           pnpm --version
           rustc --version
           cargo --version
+      - name: Resolve pnpm store path
+        id: pnpm-store
+        run: echo "path=$(pnpm store path)" >> "$GITHUB_OUTPUT"
+      - name: Cache pnpm store
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-store-v12-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'frontend/pnpm-lock.yaml', 'mobile/pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-store-v12-${{ runner.os }}-
       - name: Install worker build tool
         timeout-minutes: 18
         run: |
