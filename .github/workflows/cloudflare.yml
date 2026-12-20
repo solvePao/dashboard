@@ -59,18 +59,15 @@ jobs:
           key: pnpm-store-v12-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'frontend/pnpm-lock.yaml', 'mobile/pnpm-lock.yaml') }}
           restore-keys: |
             pnpm-store-v12-${{ runner.os }}-
-      - name: Install worker build tool
+      - name: Install build tools and locked dependencies
         timeout-minutes: 18
         run: |
           export PATH="$HOME/.cargo/bin:$PATH"
-          cargo install worker-build --version 0.9.0 --locked
-      - name: Install locked dependencies
-        timeout-minutes: 12
-        run: |
           bash scripts/run-parallel.sh \
-            'pnpm install --frozen-lockfile' \
-            'pnpm --dir frontend install --frozen-lockfile' \
-            'pnpm --dir mobile install --frozen-lockfile'
+            'CARGO_BUILD_JOBS=1 cargo install worker-build --version 0.9.0 --locked' \
+            'pnpm install --frozen-lockfile --prefer-offline' \
+            'pnpm --dir frontend install --frozen-lockfile --prefer-offline' \
+            'pnpm --dir mobile install --frozen-lockfile --prefer-offline'
       - name: Build applications
         timeout-minutes: 12
         run: |
