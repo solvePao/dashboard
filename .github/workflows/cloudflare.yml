@@ -46,13 +46,16 @@ jobs:
           pnpm --version
           rustc --version
           cargo --version
-      - name: Install locked dependencies
+      - name: Install worker build tool
+        timeout-minutes: 18
         run: |
           export PATH="$HOME/.cargo/bin:$PATH"
+          cargo install worker-build --version 0.9.0 --locked
+      - name: Install locked dependencies
+        run: |
           pnpm install --frozen-lockfile
           pnpm --dir frontend install --frozen-lockfile
           pnpm --dir mobile install --frozen-lockfile
-          cargo install worker-build --version 0.9.0 --locked
       - name: Build applications
         run: |
           pnpm build:frontend
