@@ -73,6 +73,7 @@ jobs:
             ~/.cargo/.crates2.json
           key: worker-build-v0.9.0-bookworm-${{ runner.arch }}
       - name: Install build tools and locked dependencies
+        id: install-build-tools
         timeout-minutes: 18
         run: |
           export PATH="$HOME/.cargo/bin:$PATH"
@@ -81,21 +82,6 @@ jobs:
             'pnpm install --frozen-lockfile --prefer-offline' \
             'pnpm --dir frontend install --frozen-lockfile --prefer-offline' \
             'pnpm --dir mobile install --frozen-lockfile --prefer-offline'
-      - name: Save pnpm store cache
-        if: steps.pnpm-store-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: ${{ steps.pnpm-store.outputs.path }}
-          key: pnpm-store-v12-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'frontend/pnpm-lock.yaml', 'mobile/pnpm-lock.yaml') }}
-      - name: Save worker build tool cache
-        if: steps.worker-build-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: |
-            ~/.cargo/bin/worker-build
-            ~/.cargo/.crates.toml
-            ~/.cargo/.crates2.json
-          key: worker-build-v0.9.0-bookworm-${{ runner.arch }}
       - name: Build applications
         timeout-minutes: 12
         run: |
@@ -103,6 +89,21 @@ jobs:
             'pnpm build:frontend' \
             'pnpm build:mobile'
           pnpm build:api
+      - name: Save pnpm store cache
+        if: always() && steps.install-build-tools.outcome == 'success' && steps.pnpm-store-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-store-v12-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'frontend/pnpm-lock.yaml', 'mobile/pnpm-lock.yaml') }}
+      - name: Save worker build tool cache
+        if: always() && steps.install-build-tools.outcome == 'success' && steps.worker-build-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cargo/bin/worker-build
+            ~/.cargo/.crates.toml
+            ~/.cargo/.crates2.json
+          key: worker-build-v0.9.0-bookworm-${{ runner.arch }}
       - name: Validate generated bundles offline
         run: |
           test -d backend/.cloudflare/output
