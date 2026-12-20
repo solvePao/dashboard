@@ -1,5 +1,6 @@
 import { WalkieTalkieApi } from "../api/walkieTalkieApi";
 import { liveSocket } from "./liveSocket";
+import { logger } from "../lib/logger";
 import { sameFields, sameList } from "./walkieTalkieSnapshot";
 import type { WalkieGroupSummary, WalkieSnapshot } from "../types/walkieTalkie";
 
@@ -69,7 +70,10 @@ export class WalkieTalkieActivity {
         }));
       }
     } catch (error) {
-      if (generation === this.generation && !this.controller.signal.aborted) this.failed(error instanceof Error ? error.message : "Caller is unavailable.");
+      if (generation === this.generation && !this.controller.signal.aborted) {
+        logger.error("walkie", "activity sync failed", error);
+        this.failed(error instanceof Error ? error.message : "Caller is unavailable.");
+      }
     } finally { if (generation === this.generation) this.syncing = false; }
   }
 

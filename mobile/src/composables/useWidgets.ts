@@ -40,10 +40,11 @@ export function useWidgets() {
       if (getStoredDeviceToken() !== token) return;
       if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
         // Auth state owns token invalidation; keep serving last state.
-        logger.warn("widgets", "widget fetch rejected; keeping last state");
-      } else {
-        widgetsError.value = err instanceof Error ? err.message : "Could not load widgets.";
-        logger.warn("widgets", "widget refresh failed; keeping last state");
+        return;
+      }
+      widgetsError.value = err instanceof Error ? err.message : "Could not load widgets.";
+      if (!(err instanceof ApiError)) {
+        logger.warn("widgets", "widget refresh failed; keeping last state", err);
       }
     } finally {
       if (getStoredDeviceToken() === token) widgetsLoading.value = false;

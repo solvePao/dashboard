@@ -10,8 +10,8 @@ export function persistSession(session: StoredSession | null): void {
     } else {
       localStorage.removeItem(STORAGE_KEY);
     }
-  } catch {
-    logger.warn("auth", "session storage unavailable; session will not persist");
+  } catch (error) {
+    logger.warn("auth", "session storage unavailable; session will not persist", error);
   }
 }
 
@@ -38,8 +38,8 @@ export function restoreSession(): StoredSession | null {
       return null;
     }
     return session;
-  } catch {
-    logger.warn("auth", "stored session unreadable; cleared");
+  } catch (error) {
+    logger.warn("auth", "stored session unreadable; cleared", error);
     persistSession(null);
     return null;
   }
@@ -63,7 +63,8 @@ export function isStoredSessionExpired(now: number = Date.now()): boolean {
     if (!raw) return true;
     const session = JSON.parse(raw) as Partial<StoredSession>;
     return !isValidSession(session) || session.expiresAt <= now;
-  } catch {
+  } catch (error) {
+    logger.warn("auth", "could not inspect saved session; treating it as expired", error);
     return true;
   }
 }

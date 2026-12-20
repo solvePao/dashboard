@@ -9,8 +9,9 @@ use crate::models::error::{AppError, AppResult};
 use serde::{Deserialize, Serialize};
 use worker::*;
 
-pub fn db_error(_: impl std::fmt::Display) -> AppError {
-    console_error!("walkie database operation failed");
+pub fn db_error(error: impl std::fmt::Display) -> AppError {
+    let detail = crate::utils::safe_error_detail(error);
+    console_error!("walkie database operation failed detail={}", detail);
     AppError::internal("Could not update walkie-talkie. Please retry.")
 }
 

@@ -26,7 +26,14 @@ use worker::*;
 #[cfg(not(any(test, coverage)))]
 #[cfg(not(test))]
 #[event(fetch)]
-async fn main(req: Request, env: Env, context: Context) -> Result<Response> {
+async fn main(mut req: Request, env: Env, context: Context) -> Result<Response> {
+    let request_id = request_id(&req);
+    let method = req.method().to_string();
+    let route = safe_route(&req.path());
+    let started_at = Date::now().as_millis();
+    if let Ok(headers) = req.headers_mut() {
+        let _ = headers.set("X-Request-ID", &request_id);
+    }
     let allowed = allowed_origins(&env);
     let origin = request_origin(&req);
 
@@ -109,11 +116,87 @@ async fn main(req: Request, env: Env, context: Context) -> Result<Response> {
         .post_async("/api/walkie-talkie/media", |req, ctx| async move { walkie::api::handle(req, ctx).await })
         .post_async("/api/walkie-talkie/wake", |req, ctx| async move { walkie::api::handle(req, ctx).await })
         .run(req, env)
-        .await?;
+        .await
+        .map_err(|error| {
+            let detail = crate::utils::safe_error_detail(&error);
+            console_error!(
+                "request handler failed request_id={} method={} route={} duration_ms={} detail={}",
+                request_id,
+                method,
+                route,
+                Date::now().as_millis().saturating_sub(started_at),
+                detail
+            );
+            error
+        })?;
+
+    let status = res.status_code();
+    if status >= 500 {
+        console_error!(
+            "request failed request_id={} method={} route={} status={} duration_ms={}",
+            request_id,
+            method,
+            route,
+            status,
+            Date::now().as_millis().saturating_sub(started_at)
+        );
+    }
 
     // Upgrades pass through untouched (see `is_websocket_upgrade`).
     if is_websocket_upgrade(res.status_code()) {
         return Ok(res);
     }
+    let headers = res.headers().clone();
+    headers.set("X-Request-ID", &request_id)?;
+    let res = res.with_headers(headers);
     apply_cors(origin.as_deref(), &allowed, res)
+}
+
+fn request_id(req: &Request) -> String {
+    req.headers()
+        .get("X-Request-ID")
+        .ok()
+        .flatten()
+        .filter(|value| {
+            is_valid_request_id(value)
+        })
+        .unwrap_or_else(|| {
+            crate::utils::generate_secure_token()
+                .map(|token| token[..32].to_string())
+                .unwrap_or_else(|_| "request-id-unavailable".to_string())
+        })
+}
+
+fn is_valid_request_id(value: &str) -> bool {
+    let uuid_lengths = [8, 4, 4, 4, 12];
+    let uuid = value.split('-').collect::<Vec<_>>();
+    if uuid.len() == uuid_lengths.len()
+        && uuid.iter().zip(uuid_lengths).all(|(part, length)| {
+            part.len() == length && part.bytes().all(|byte| byte.is_ascii_hexdigit())
+        })
+    {
+        return true;
+    }
+
+    let parts = value.split('-').collect::<Vec<_>>();
+    matches!(parts.as_slice(), ["web" | "mobile", time, random]
+        if !time.is_empty()
+            && time.len() <= 10
+            && !random.is_empty()
+            && random.len() <= 11
+            && random.bytes().filter(u8::is_ascii_digit).count() < 9
+            && time.bytes().chain(random.bytes()).all(|byte| byte.is_ascii_alphanumeric()))
+}
+
+fn safe_route(path: &str) -> String {
+    let segments: Vec<&str> = path.trim_matches('/').split('/').collect();
+    match segments.as_slice() {
+        ["api", "auth", route @ ..] if !route.is_empty() => format!("/api/auth/{}", route[0]),
+        ["api", "users", ..] => "/api/users/:id".to_string(),
+        ["api", "devices", ..] => "/api/devices/:route".to_string(),
+        ["api", "device-widgets"] => "/api/device-widgets".to_string(),
+        ["api", "live", ..] => "/api/live".to_string(),
+        ["api", "walkie-talkie", ..] => "/api/walkie-talkie".to_string(),
+        _ => "/other".to_string(),
+    }
 }

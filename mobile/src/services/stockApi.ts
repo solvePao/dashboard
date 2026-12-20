@@ -202,8 +202,8 @@ export function getCachedQuote(symbol: string): StockQuoteData | null {
     if (parsed?.quote && Date.now() - parsed.timestamp < CACHE_TTL_MS) {
       return parsed.quote;
     }
-  } catch {
-    // Ignore storage parse issues
+  } catch (error) {
+    logger.warn("stocks", "saved quote cache was unreadable", error);
   }
   return null;
 }
@@ -214,8 +214,8 @@ function setCachedQuote(symbol: string, quote: StockQuoteData): void {
       `${CACHE_PREFIX}${symbol.toUpperCase()}`,
       JSON.stringify({ quote, timestamp: Date.now() })
     );
-  } catch {
-    // Storage quota or disabled
+  } catch (error) {
+    logger.warn("stocks", "could not save quote cache", error);
   }
 }
 
@@ -242,15 +242,21 @@ async function postTvScanner(url: string, body: Record<string, unknown>, signal?
 
     if (res.status === 429) {
       rateLimitedUntil = Date.now() + 60 * 1000;
+      logger.warn("stocks", "quote provider rate limited the request", { status: res.status });
       throw new Error("Rate limit reached. Cooling down for 60 seconds.");
     }
 
     if (res.ok) {
-      return (await res.json().catch(() => null)) as TvScanResponse | null;
+      return (await res.json().catch((error: unknown) => {
+        logger.error("stocks", "quote provider returned invalid JSON", error);
+        return null;
+      })) as TvScanResponse | null;
     }
+    logger.warn("stocks", "quote provider returned an error", { status: res.status });
   } catch (err) {
     if (err instanceof DOMException && err.name === "AbortError") throw err;
     if (err instanceof Error && err.message.includes("Rate limit")) throw err;
+    logger.warn("stocks", "quote request failed; checking direct provider", err);
   }
 
   // Fallback to direct URL with text/plain (CORS safelisted header, no preflight) if proxy failed
@@ -265,15 +271,21 @@ async function postTvScanner(url: string, body: Record<string, unknown>, signal?
 
       if (directRes.status === 429) {
         rateLimitedUntil = Date.now() + 60 * 1000;
+        logger.warn("stocks", "quote provider rate limited the request", { status: directRes.status });
         throw new Error("Rate limit reached. Cooling down for 60 seconds.");
       }
 
       if (directRes.ok) {
-        return (await directRes.json().catch(() => null)) as TvScanResponse | null;
+        return (await directRes.json().catch((error: unknown) => {
+          logger.error("stocks", "quote provider returned invalid JSON", error);
+          return null;
+        })) as TvScanResponse | null;
       }
+      logger.warn("stocks", "direct quote provider returned an error", { status: directRes.status });
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") throw err;
       if (err instanceof Error && err.message.includes("Rate limit")) throw err;
+      logger.error("stocks", "direct quote request failed", err);
     }
   }
 
@@ -647,3 +659,4 @@ export async function fetchMultipleStockQuotes(
 
   return result;
 }
+import { logger } from "../lib/logger";

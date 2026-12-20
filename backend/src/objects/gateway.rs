@@ -31,8 +31,20 @@ pub fn envelope(channel: &str, group_id: Option<&str>, payload: &serde_json::Val
 /// Best-effort delivery to one client's single gateway socket.
 #[cfg(not(any(test, coverage)))]
 pub async fn deliver_to_gateway(env: &Env, name: &str, channel: &str, group_id: Option<&str>, payload: &Value) {
-    let Ok(ns) = env.durable_object(crate::common::GATEWAY_BINDING_NAME) else { return };
-    let Ok(stub) = ns.get_by_name(name) else { return };
+    let ns = match env.durable_object(crate::common::GATEWAY_BINDING_NAME) {
+        Ok(ns) => ns,
+        Err(error) => {
+            console_error!("gateway delivery failed operation=namespace detail={}", crate::utils::safe_error_detail(error));
+            return;
+        }
+    };
+    let stub = match ns.get_by_name(name) {
+        Ok(stub) => stub,
+        Err(error) => {
+            console_error!("gateway delivery failed operation=resolve_target detail={}", crate::utils::safe_error_detail(error));
+            return;
+        }
+    };
     let body = json!({"channel": channel, "group_id": group_id, "payload": payload});
     let headers = Headers::new();
     let _ = headers.set("content-type", "application/json");
@@ -41,7 +53,19 @@ pub async fn deliver_to_gateway(env: &Env, name: &str, channel: &str, group_id: 
     init.headers = headers;
     init.body = Some(body.to_string().into());
     let Ok(req) = Request::new_with_init("https://gateway/deliver", &init) else { return };
-    let _ = stub.fetch_with_request(req).await;
+    match stub.fetch_with_request(req).await {
+        Ok(response) if response.status_code() < 400 => {}
+        Ok(response) => console_error!(
+            "gateway delivery failed channel={} status={}",
+            channel,
+            response.status_code()
+        ),
+        Err(error) => console_error!(
+            "gateway delivery failed channel={} detail={}",
+            channel,
+            crate::utils::safe_error_detail(error)
+        ),
+    }
 }
 
 #[cfg(not(any(test, coverage)))]
@@ -103,7 +127,14 @@ impl ClientGatewayObject {
         init.headers = headers;
         init.body = Some(body.to_string().into());
         let req = Request::new_with_init(&format!("https://walkie{path}"), &init)?;
-        stub.fetch_with_request(req).await
+        stub.fetch_with_request(req).await.map_err(|error| {
+            console_error!(
+                "walkie coordinator request failed operation={} detail={}",
+                path,
+                crate::utils::safe_error_detail(&error)
+            );
+            error
+        })
     }
 
     async fn handle_deliver(&self, mut req: Request) -> Result<Response> {

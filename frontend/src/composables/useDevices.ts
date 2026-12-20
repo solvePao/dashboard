@@ -124,8 +124,10 @@ export function useDevices() {
     try {
       devices.value = await fetchDevicesApi(token);
     } catch (err) {
-      logger.error("devices", "failed to fetch devices", err);
       devicesError.value = err instanceof Error ? err.message : "Failed to load devices.";
+      if (!(err instanceof ApiError)) {
+        logger.error("devices", "failed to fetch devices", err);
+      }
       if (err instanceof ApiError && err.status === 401) throw err;
     } finally {
       devicesLoading.value = false;
@@ -199,7 +201,9 @@ export function useDevices() {
       if (err instanceof ApiError) {
         devicesError.value = err.message || "Failed to revoke device.";
       }
-      logger.error("devices", "failed to revoke device", err);
+      if (!(err instanceof ApiError)) {
+        logger.error("devices", "failed to revoke device", err);
+      }
       return false;
     }
   }

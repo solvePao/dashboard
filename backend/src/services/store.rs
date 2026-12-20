@@ -10,6 +10,21 @@ use crate::models::device::{CheckSessionResponse, DeviceToken, DeviceWidget, Pai
 use crate::models::error::AppError;
 use crate::models::error::AppResult;
 
+#[cfg(not(any(test, coverage)))]
+fn d1_failure(
+    operation: &'static str,
+    error: impl std::fmt::Display,
+    message: &'static str,
+) -> AppError {
+    let detail = crate::utils::safe_error_detail(error);
+    worker::console_error!(
+        "dependency failure dependency=d1 operation={} detail={}",
+        operation,
+        detail
+    );
+    AppError::bad_gateway(message)
+}
+
 /// Testable storage seams for services.
 /// Production D1 is `D1Stores`; the pairing referee is a Durable
 /// Object behind `PairingClient` (see `services::pairing`).
@@ -132,22 +147,21 @@ pub struct D1UserStore<'a>(pub &'a D1Database, pub Option<&'a Context>);
 #[cfg(not(any(test, coverage)))]
 impl UserStore for D1UserStore<'_> {
     async fn store_get_user_by_sub(&self, sub: &str) -> AppResult<Option<User>> {
-        db::get_user_by_sub(self.0, sub).await.map_err(|err| {
-            worker::console_error!("D1 query failed: {err:?}");
-            AppError::bad_gateway("Failed to load user.")
-        })
+        db::get_user_by_sub(self.0, sub)
+            .await
+            .map_err(|err| d1_failure("load_user_by_subject", err, "Failed to load user."))
     }
 
     async fn store_get_user_by_id(&self, id: i64) -> AppResult<Option<User>> {
         db::get_user_by_id(self.0, id)
             .await
-            .map_err(|_| AppError::bad_gateway("Database error."))
+            .map_err(|err| d1_failure("load_user_by_id", err, "Database error."))
     }
 
     async fn store_get_user_by_device_token(&self, token: &str) -> AppResult<Option<User>> {
         db::get_user_by_device_token(self.0, token, self.1)
             .await
-            .map_err(|_| AppError::bad_gateway("Database error."))
+            .map_err(|err| d1_failure("load_user_by_device_token", err, "Database error."))
     }
 
     async fn store_upsert_user(
@@ -159,7 +173,7 @@ impl UserStore for D1UserStore<'_> {
     ) -> AppResult<User> {
         db::upsert_user(self.0, sub, email, name, picture_url)
             .await
-            .map_err(|_| AppError::bad_gateway("Failed to save user."))
+            .map_err(|err| d1_failure("save_user", err, "Failed to save user."))
     }
 }
 
@@ -172,19 +186,19 @@ impl PairingStore for D1Stores<'_> {
     ) -> AppResult<PairingCode> {
         db::upsert_pairing_code(self.0, session_id, short_code)
             .await
-            .map_err(|_| AppError::bad_gateway("Failed to save pairing code."))
+            .map_err(|err| d1_failure("save_pairing_code", err, "Failed to save pairing code."))
     }
 
     async fn store_find_session_by_code(&self, code: &str) -> AppResult<Option<PairingCode>> {
         db::find_session_by_code(self.0, code)
             .await
-            .map_err(|_| AppError::bad_gateway("Database error."))
+            .map_err(|err| d1_failure("find_pairing_session_by_code", err, "Database error."))
     }
 
     async fn store_get_pairing_code(&self, session_id: &str) -> AppResult<Option<PairingCode>> {
         db::get_pairing_code(self.0, session_id)
             .await
-            .map_err(|_| AppError::bad_gateway("Database error."))
+            .map_err(|err| d1_failure("load_pairing_code", err, "Database error."))
     }
 
     async fn store_insert_device_token(
@@ -195,37 +209,37 @@ impl PairingStore for D1Stores<'_> {
     ) -> AppResult<()> {
         db::insert_device_token(self.0, user_id, device_token, device_name)
             .await
-            .map_err(|_| AppError::bad_gateway("Failed to authorize device session."))
+            .map_err(|err| d1_failure("authorize_device_session", err, "Failed to authorize device session."))
     }
 
     async fn store_delete_device_token(&self, device_token: &str) -> AppResult<()> {
         db::delete_device_token(self.0, device_token)
             .await
-            .map_err(|_| AppError::bad_gateway("Failed to clean up device token."))
+            .map_err(|err| d1_failure("delete_device_token", err, "Failed to clean up device token."))
     }
 
     async fn store_get_user_devices(&self, user_id: i64) -> AppResult<Vec<DeviceToken>> {
         db::get_user_devices(self.0, user_id)
             .await
-            .map_err(|_| AppError::bad_gateway("Failed to fetch devices."))
+            .map_err(|err| d1_failure("load_user_devices", err, "Failed to fetch devices."))
     }
 
     async fn store_revoke_device_token(&self, user_id: i64, token: &str) -> AppResult<bool> {
         db::revoke_device_token(self.0, user_id, token)
             .await
-            .map_err(|_| AppError::bad_gateway("Failed to revoke device."))
+            .map_err(|err| d1_failure("revoke_device_token", err, "Failed to revoke device."))
     }
 
     async fn store_get_device_token(&self, user_id: i64, token: &str) -> AppResult<Option<DeviceToken>> {
         db::get_device_token(self.0, user_id, token)
             .await
-            .map_err(|_| AppError::bad_gateway("Failed to fetch device."))
+            .map_err(|err| d1_failure("load_device_token", err, "Failed to fetch device."))
     }
 
     async fn store_renew_device_token(&self, user_id: i64, token: &str) -> AppResult<bool> {
         db::renew_device_token(self.0, user_id, token)
             .await
-            .map_err(|_| AppError::bad_gateway("Failed to renew device token."))
+            .map_err(|err| d1_failure("renew_device_token", err, "Failed to renew device token."))
     }
 }
 
@@ -234,13 +248,13 @@ impl WidgetStore for D1Stores<'_> {
     async fn store_device_token_owner(&self, token: &str) -> AppResult<Option<i64>> {
         db::get_device_token_owner(self.0, token)
             .await
-            .map_err(|_| AppError::bad_gateway("Database error."))
+            .map_err(|err| d1_failure("load_device_token_owner", err, "Database error."))
     }
 
     async fn store_get_device_widgets(&self, token: &str) -> AppResult<Vec<DeviceWidget>> {
         db::get_device_widgets(self.0, token)
             .await
-            .map_err(|_| AppError::bad_gateway("Failed to fetch widgets."))
+            .map_err(|err| d1_failure("load_device_widgets", err, "Failed to fetch widgets."))
     }
 
     async fn store_get_authorized_device_widgets(
@@ -250,7 +264,7 @@ impl WidgetStore for D1Stores<'_> {
     ) -> AppResult<Option<Vec<DeviceWidget>>> {
         db::devices::get_authorized_device_widgets(self.0, token, owner)
             .await
-            .map_err(|_| AppError::bad_gateway("Failed to load device widgets."))
+            .map_err(|err| d1_failure("load_authorized_device_widgets", err, "Failed to load device widgets."))
     }
 
     async fn store_replace_device_widgets(
@@ -260,6 +274,6 @@ impl WidgetStore for D1Stores<'_> {
     ) -> AppResult<()> {
         db::replace_device_widgets(self.0, token, widgets)
             .await
-            .map_err(|_| AppError::bad_gateway("Failed to save widgets."))
+            .map_err(|err| d1_failure("save_device_widgets", err, "Failed to save widgets."))
     }
 }

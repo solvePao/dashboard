@@ -61,7 +61,18 @@ class LiveSocketClient {
 
   private open(): void {
     if (!this.url || (this.ws && this.ws.readyState <= WebSocket.OPEN)) return;
-    const ws = new WebSocket(this.url);
+    let ws: WebSocket;
+    try {
+      ws = new WebSocket(this.url);
+    } catch (error) {
+      logger.error("live", "socket construction failed", { error, attempt: this.attempts + 1 });
+      if (this.wanted && this.url) {
+        const delay = Math.min(1000 * 2 ** this.attempts, 5000);
+        this.attempts += 1;
+        this.reconnectTimer = setTimeout(() => this.open(), delay);
+      }
+      return;
+    }
     this.ws = ws;
     ws.onopen = () => {
       this.attempts = 0;
@@ -76,8 +87,14 @@ class LiveSocketClient {
     };
     ws.onmessage = (event) => {
       let data: LiveEnvelope;
-      try { data = JSON.parse(String(event.data)) as LiveEnvelope; } catch { return; }
-      if (!data.channel) return;
+      try { data = JSON.parse(String(event.data)) as LiveEnvelope; } catch (error) {
+        logger.warn("live", "ignored malformed socket message", error);
+        return;
+      }
+      if (!data.channel) {
+        logger.warn("live", "ignored socket message without a channel");
+        return;
+      }
       if (data.channel === "system" && data.type === "hello" && typeof data.gateway_socket_id === "string") this.gatewaySocketId = data.gateway_socket_id;
       if (data.channel === "device" && data.status === "caller_ownership") this.callerOwner = { busy: data.busy === true, owner_id: typeof data.owner_id === "string" ? data.owner_id : null, group_id: typeof data.group_id === "string" ? data.group_id : null };
       for (const entry of [...this.handlers]) {
@@ -86,22 +103,30 @@ class LiveSocketClient {
         try { entry.handler(data); } catch (err) { logger.warn("live", "channel handler failed", err); }
       }
     };
-    ws.onclose = () => {
+    ws.onclose = (event: CloseEvent) => {
       if (this.ws === ws) this.ws = null;
       clearInterval(this.heartbeat);
       // Media sessions must restart against a fresh room connection; the old
       // connection_id is gone server-side once this socket drops.
       for (const entry of [...this.handlers]) {
         if (entry.channel !== "walkie") continue;
-        try { entry.handler({ channel: "walkie", type: "socket_closed" }); } catch { /* handler errors are isolated */ }
+        try { entry.handler({ channel: "walkie", type: "socket_closed" }); } catch (error) {
+          logger.error("live", "walkie close handler failed", error);
+        }
       }
       if (this.wanted && this.url) {
         const delay = Math.min(1000 * 2 ** this.attempts, 5000);
+        logger.warn("live", "socket closed; reconnect scheduled", {
+          code: event.code, clean: event.wasClean, attempt: this.attempts + 1, retryDelayMs: delay,
+        });
         this.attempts += 1;
         this.reconnectTimer = setTimeout(() => this.open(), delay);
       }
     };
-    ws.onerror = () => ws.close();
+    ws.onerror = () => {
+      logger.error("live", "socket transport error", { attempt: this.attempts + 1 });
+      ws.close();
+    };
   }
 
   whenOpen(signal: AbortSignal): Promise<void> {

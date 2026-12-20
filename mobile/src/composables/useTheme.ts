@@ -25,8 +25,8 @@ function init(): void {
   try {
     localStorage.removeItem("dashboard.theme");
     localStorage.removeItem("dashboard.weather_theme");
-  } catch {
-    // Storage quota or disabled
+  } catch (error) {
+    logger.warn("theme", "could not clear legacy theme preferences", error);
   }
 
   apply();

@@ -1,4 +1,5 @@
 import { computed, ref, watch, type Ref } from "vue";
+import { logger } from "../lib/logger";
 import { WIDGET_SIDES, type WidgetKey, type WidgetLayout, type WidgetSide } from "../types/layout";
 import type { DashboardWidget, DashboardWidgetPanels } from "../widgets/registry";
 
@@ -39,7 +40,8 @@ export function useWidgetLayout(
     try {
       const raw = key && typeof localStorage !== "undefined" ? localStorage.getItem(key) : null;
       layout.value = normalizeLayout(raw ? JSON.parse(raw) : null);
-    } catch {
+    } catch (error) {
+      logger.warn("layout", "saved widget layout was unreadable; using defaults", error);
       layout.value = normalizeLayout(null);
     }
   }, { immediate: true });
@@ -77,7 +79,8 @@ export function useWidgetLayout(
         localStorage.setItem(storageKey.value, JSON.stringify(next));
       }
       layoutSaveFailed.value = false;
-    } catch {
+    } catch (error) {
+      logger.error("layout", "could not save widget layout", error);
       layoutSaveFailed.value = true;
     }
     return source;
@@ -89,7 +92,8 @@ export function useWidgetLayout(
       try {
         localStorage.removeItem(storageKey.value);
         layoutSaveFailed.value = false;
-      } catch {
+      } catch (error) {
+        logger.error("layout", "could not reset widget layout", error);
         layoutSaveFailed.value = true;
       }
     }
