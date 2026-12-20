@@ -59,12 +59,20 @@ jobs:
           key: pnpm-store-v12-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'frontend/pnpm-lock.yaml', 'mobile/pnpm-lock.yaml') }}
           restore-keys: |
             pnpm-store-v12-${{ runner.os }}-
+      - name: Cache worker build tool
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/worker-build
+            ~/.cargo/.crates.toml
+            ~/.cargo/.crates2.json
+          key: worker-build-v0.9.0-alpine3.23-${{ runner.arch }}
       - name: Install build tools and locked dependencies
         timeout-minutes: 18
         run: |
           export PATH="$HOME/.cargo/bin:$PATH"
           bash scripts/run-parallel.sh \
-            'CARGO_BUILD_JOBS=1 cargo install worker-build --version 0.9.0 --locked' \
+            'env CARGO_BUILD_JOBS=1 cargo install worker-build --version 0.9.0 --locked' \
             'pnpm install --frozen-lockfile --prefer-offline' \
             'pnpm --dir frontend install --frozen-lockfile --prefer-offline' \
             'pnpm --dir mobile install --frozen-lockfile --prefer-offline'
