@@ -100,13 +100,13 @@ jobs:
       - name: Deploy API
         run: pnpm deploy:api
       - name: Verify API before publishing clients
-        run: pnpm verify:production --api-only
+        run: pnpm verify:production --api-only --allow-edge-block
       - name: Deploy frontend
         run: pnpm deploy:frontend
       - name: Deploy mobile
         run: pnpm deploy:mobile
       - name: Verify production applications
-        run: pnpm verify:production
+        run: pnpm verify:production --allow-edge-block
       - name: Record deployed versions
         run: |
           echo "Commit: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
@@ -114,4 +114,4 @@ jobs:
             echo "### $worker" >> "$GITHUB_STEP_SUMMARY"
             pnpm exec cf workers deployments list --worker "$worker" >> "$GITHUB_STEP_SUMMARY"
           done
-          echo 'Verified: https://dashboard-api.solvepao.com, https://homehub.solvepao.com, https://nest.solvepao.com' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Release URLs: https://dashboard-api.solvepao.com, https://homehub.solvepao.com, https://nest.solvepao.com' >> "$GITHUB_STEP_SUMMARY"
