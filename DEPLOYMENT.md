@@ -53,13 +53,20 @@ Production `cf` commands upload the prebuilt Build Output under `.cloudflare/out
 
 ## Release pipeline
 
-`.github/workflows/cloudflare.yml` builds and validates all three bundles on pull requests and pushes to `main`. It publishes only pushes to `main` or a manually dispatched run on `main`. Production runs are serialized without cancellation.
+Public CI and production releases are separated:
 
-The deployment job downloads the validated artifacts, applies pending D1 migrations, deploys the API, checks authentication and CORS, and then deploys both static apps. The final checks verify HTTPS and SPA fallback. A failure stops subsequent steps and fails the workflow; publication across three Workers is sequential, so earlier successful deployments can remain live after a later failure. Version identifiers and the source commit are recorded in the run summary.
+1. **Public CI (`solvePao/dashboard`)**: `.github/workflows/cloudflare.yml` runs `pull_request` and `merge_group` builds on the repository-scoped ARC scale set `dashboard-public` in the existing K3s cluster. Every build step runs in a pinned Alpine job container with Node 26, pnpm, Rust, and the wasm target. ARC Kubernetes mode creates an unprivileged job pod; Docker-in-Docker and Docker sockets are not used. Namespace network policy blocks private address space and other cluster workloads, and namespace quotas cap build resources. The runner App has access only to this repository and the build namespace contains no production secrets. Wrangler's official runtime supports glibc-based Linux; the Alpine image includes `gcompat` for the Workerd CLI dependency.
+2. **Private release (`solvePao/solvepao-infra`)**: Pushes to `dashboard/main` trigger a signed GitHub repository webhook → Cloudflare Worker (Free plan) → `.github/workflows/dashboard-release.yml` on the trusted `solvepao-linux` scale set in India. Its release jobs use the same pinned Alpine container and Kubernetes mode without DinD.
+
+The private release workflow validates the requested commit SHA against `solvePao/dashboard` `refs/heads/main`, checks release state, reports status back to the dashboard commit via a dedicated Reporting GitHub App (`Checks: write`), rebuilds all three apps from the exact validated SHA with a SHA-256 artifact manifest, confirms India egress (`loc=IN`), applies pending D1 migrations, deploys `backend-production`, verifies API authentication and CORS from India, deploys `dashboard-homehub` and `dashboard-nest`, verifies HTTPS and SPA fallback, and records all three Worker version IDs.
+
+The Cloudflare India-only rule remains in effect without any bypass key or header exception.
+
+The local Proxmox UI at `https://10.1.1.97:8006` uses a self-signed certificate and Safari may display **Not Secure**. For this local deployment, the operator explicitly accepts the LAN endpoint as trusted; this is a documented operator assumption, not CA validation. No Proxmox API token is required for Dashboard CI provisioning because ARC and Kubernetes manage the runner resources. Keep the Proxmox UI LAN-only.
 
 Custom domains and certificates are managed by the `domains` declarations in each `cloudflare.config.ts`. The apex site, mail records, and other Workers are independent of these three hostnames. Direct `workers.dev` and preview URLs are disabled for production.
 
-For a manual local release after validation:
+For a manual local release after validation (from an allowed India egress IP):
 
 ```sh
 pnpm db:migrate:production
@@ -69,6 +76,8 @@ pnpm deploy:frontend
 pnpm deploy:mobile
 pnpm verify:production
 ```
+
+For an operator-triggered private release, dispatch `.github/workflows/dashboard-release.yml` in `solvePao/solvepao-infra` on `main` with the exact 40-character `sha` of `solvePao/dashboard` `main`.
 
 After the first deployment, visually inspect both UIs, sign in with Google, pair a mobile device, save a widget, observe its live update, and revoke the device. Public HTTP checks alone do not prove those authenticated flows. Widget providers remain external dependencies; check their browser requests for production CORS or availability errors.
 

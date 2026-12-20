@@ -1,117 +1,65 @@
-name: Cloudflare production
+name: Cloudflare CI
 
 on:
   pull_request:
   merge_group:
-  push:
-    branches: [main]
-  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: dashboard-cloudflare-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: false
+  group: dashboard-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 env:
   VITE_API_URL: https://dashboard-api.solvepao.com
   VITE_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
   WRANGLER_SEND_METRICS: 'false'
+  CARGO_BUILD_JOBS: '1'
+  CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '1'
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # The repository-scoped ARC runner creates an unprivileged Alpine job pod.
+    # No Docker daemon or production credentials are exposed to pull requests.
+    runs-on: dashboard-public
+    container:
+      image: alpine:3.23@sha256:644c1ad8fc45cc581ab1b5ea7ec1bebc9b037fd4801ad697ca124deb3f9c9332
+    timeout-minutes: 25
     steps:
+      - name: Prepare Alpine build toolchain
+        run: |
+          apk add --no-cache bash build-base ca-certificates curl gcompat git libstdc++ openssl-dev pkgconf tar xz
+          curl -fsSL https://nodejs.org/dist/v26.15.0/node-v26.15.0-linux-x64-musl.tar.xz -o /tmp/node.tar.xz
+          echo '849aafad2cb8c9d5c606206d1bb391c09f5f28e6fc09765ec93e6310e3b9229b  /tmp/node.tar.xz' | sha256sum -c -
+          tar -xJf /tmp/node.tar.xz --strip-components=1 -C /usr/local
+          curl -fsSL https://static.rust-lang.org/rustup/dist/x86_64-unknown-linux-musl/rustup-init -o /tmp/rustup-init
+          chmod 0755 /tmp/rustup-init
+          /tmp/rustup-init -y --profile minimal --default-toolchain stable --target wasm32-unknown-unknown
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.cargo/bin:$PATH"
+          npm install --global pnpm@12.30.1
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-        with:
-          version: 12.30.1
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26
-          cache: pnpm
-          cache-dependency-path: |
-            pnpm-lock.yaml
-            frontend/pnpm-lock.yaml
-            mobile/pnpm-lock.yaml
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: wasm32-unknown-unknown
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: backend
+      - name: Record toolchain versions
+        run: |
+          node --version
+          pnpm --version
+          rustc --version
+          cargo --version
       - name: Install locked dependencies
         run: |
+          export PATH="$HOME/.cargo/bin:$PATH"
           pnpm install --frozen-lockfile
           pnpm --dir frontend install --frozen-lockfile
           pnpm --dir mobile install --frozen-lockfile
           cargo install worker-build --version 0.9.0 --locked
-      - name: Require production Google client configuration
-        if: github.event_name != 'pull_request'
-        run: test -n "$VITE_GOOGLE_CLIENT_ID"
       - name: Build applications
         run: |
           pnpm build:frontend
           pnpm build:mobile
           pnpm build:api
-      - name: Validate deployment bundles
+      - name: Validate generated bundles offline
         run: |
-          pnpm validate:api
-          pnpm validate:frontend
-          pnpm validate:mobile
-      - uses: actions/upload-artifact@v7
-        with:
-          name: production-bundles
-          if-no-files-found: error
-          path: |
-            backend/.cloudflare/output
-            frontend/.cloudflare/output
-            mobile/.cloudflare/output
-
-  deploy:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: build
-    runs-on: ubuntu-latest
-    environment: production
-    env:
-      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-        with:
-          version: 12.30.1
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - uses: actions/download-artifact@v8
-        with:
-          name: production-bundles
-          path: .
-      - name: Reject a superseded release before changing production
-        run: |
-          latest=$(git ls-remote origin refs/heads/main | cut -f1)
-          test "$GITHUB_SHA" = "$latest"
-      - name: Apply production database migrations
-        run: pnpm db:migrate:production
-      - name: Deploy API
-        run: pnpm deploy:api
-      - name: Verify API before publishing clients
-        run: pnpm verify:production --api-only
-      - name: Deploy frontend
-        run: pnpm deploy:frontend
-      - name: Deploy mobile
-        run: pnpm deploy:mobile
-      - name: Verify production applications
-        run: pnpm verify:production
-      - name: Record deployed versions
-        run: |
-          echo "Commit: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
-          for worker in backend-production dashboard-homehub dashboard-nest; do
-            echo "### $worker" >> "$GITHUB_STEP_SUMMARY"
-            pnpm exec cf workers deployments list --worker "$worker" >> "$GITHUB_STEP_SUMMARY"
-          done
-          echo 'Verified: https://dashboard-api.solvepao.com, https://homehub.solvepao.com, https://nest.solvepao.com' >> "$GITHUB_STEP_SUMMARY"
+          test -d backend/.cloudflare/output
+          test -d frontend/.cloudflare/output
+          test -d mobile/.cloudflare/output
