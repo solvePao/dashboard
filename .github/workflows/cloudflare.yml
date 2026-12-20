@@ -29,7 +29,7 @@ jobs:
     steps:
       - name: Prepare Alpine build toolchain
         run: |
-          apk add --no-cache bash build-base ca-certificates curl gcompat git libstdc++ openssl-dev pkgconf tar xz
+          apk add --no-cache bash build-base ca-certificates curl gcompat git libstdc++ openssl-dev openssl-libs-static pkgconf tar xz
           curl -fsSL https://nodejs.org/dist/v26.15.0/node-v26.15.0-linux-x64-musl.tar.xz -o /tmp/node.tar.xz
           echo '849aafad2cb8c9d5c606206d1bb391c09f5f28e6fc09765ec93e6310e3b9229b  /tmp/node.tar.xz' | sha256sum -c -
           tar -xJf /tmp/node.tar.xz --strip-components=1 -C /usr/local
