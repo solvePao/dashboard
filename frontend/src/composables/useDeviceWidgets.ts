@@ -40,7 +40,9 @@ export function useDeviceWidgets(deviceTokenSource: MaybeRefOrGetter<string>) {
       if (err instanceof ApiError && err.status === 401) throw err;
       if (deviceToken !== toValue(deviceTokenSource)) return;
       widgetsError.value = err instanceof Error ? err.message : "Failed to load widgets.";
-      logger.error("widgets", "failed to fetch widgets", err);
+      if (!(err instanceof ApiError)) {
+        logger.error("widgets", "failed to fetch widgets", err);
+      }
     } finally {
       if (deviceToken === toValue(deviceTokenSource)) {
         widgetsLoading.value = false;
@@ -68,7 +70,9 @@ export function useDeviceWidgets(deviceTokenSource: MaybeRefOrGetter<string>) {
       if (err instanceof ApiError && err.status === 401) throw err;
       if (deviceToken !== toValue(deviceTokenSource)) return false;
       widgetsError.value = err instanceof Error ? err.message : "Failed to save widgets.";
-      logger.error("widgets", "failed to save widgets", err);
+      if (!(err instanceof ApiError)) {
+        logger.error("widgets", "failed to save widgets", err);
+      }
       return false;
     } finally {
       saving.value = false;

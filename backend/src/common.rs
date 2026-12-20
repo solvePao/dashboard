@@ -6,7 +6,7 @@ pub const DEFAULT_ORIGINS: &[&str] = &[
 ];
 
 pub const ALLOWED_METHODS: &str = "GET, POST, PUT, DELETE, OPTIONS";
-pub const ALLOWED_HEADERS: &str = "Content-Type, Authorization";
+pub const ALLOWED_HEADERS: &str = "Content-Type, Authorization, X-Request-ID";
 pub const CORS_MAX_AGE: &str = "86400";
 
 pub const DB_BINDING_NAME: &str = "dashboard";

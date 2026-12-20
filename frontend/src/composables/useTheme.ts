@@ -21,8 +21,8 @@ function readStored(): ThemePreference {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     return isValid(raw) ? raw : "system";
-  } catch {
-    logger.warn("theme", "theme storage unavailable; using system");
+  } catch (error) {
+    logger.warn("theme", "theme storage unavailable; using system", error);
     return "system";
   }
 }
@@ -30,8 +30,8 @@ function readStored(): ThemePreference {
 function persist(value: ThemePreference): void {
   try {
     localStorage.setItem(STORAGE_KEY, value);
-  } catch {
-    logger.warn("theme", "could not persist theme preference; session-only");
+  } catch (error) {
+    logger.warn("theme", "could not persist theme preference; session-only", error);
   }
 }
 

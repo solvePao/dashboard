@@ -1,4 +1,5 @@
 import { WalkieTalkieApi } from "../api/walkieTalkieApi";
+import { logger } from "../lib/logger";
 import { liveSocket } from "./liveSocket";
 import { mergeSnapshot } from "./walkieTalkieSnapshot";
 import { measureCaller } from "./walkieTalkieTiming";
@@ -383,6 +384,12 @@ export class WalkieTalkieSession {
 
   private failed(error: unknown): void {
     const message = error instanceof Error ? error.message : "Call disconnected.";
+    logger.error("walkie", "call session failed", {
+      groupId: this.groupId,
+      callId: this.callId,
+      connectionId: this.connectionId,
+      error,
+    });
     void this.close().then(() => this.update({ status: "error", message })).catch(error => this.update({ status: "error", message: `${message} ${String(error)}` }));
   }
 

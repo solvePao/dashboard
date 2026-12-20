@@ -111,26 +111,57 @@ export async function fetchCurrentWeather(
     `?latitude=${latitude}&longitude=${longitude}` +
     `&current=us_aqi`;
 
+  const startedAt = performance.now();
   const [forecastRes, aqiRes] = await Promise.all([
-    fetch(forecastUrl, { signal }),
-    fetch(aqiUrl, { signal }).catch(() => null),
+    fetch(forecastUrl, { signal }).catch((error: unknown) => {
+      if (!signal?.aborted) logger.error("weather", "forecast request failed", {
+        durationMs: Math.round(performance.now() - startedAt), error,
+      });
+      throw error;
+    }),
+    fetch(aqiUrl, { signal }).catch((error: unknown) => {
+      if (!signal?.aborted) logger.warn("weather", "air quality request failed; using fallback", {
+        durationMs: Math.round(performance.now() - startedAt), error,
+      });
+      return null;
+    }),
   ]);
 
   if (!forecastRes.ok) {
+    logger.error("weather", "forecast service returned an error", {
+      status: forecastRes.status,
+      durationMs: Math.round(performance.now() - startedAt),
+    });
     throw new Error("Weather service is unavailable. Please try again.");
   }
-  const body = (await forecastRes.json().catch(() => null)) as ForecastResponse | null;
+  const body = (await forecastRes.json().catch((error: unknown) => {
+    logger.error("weather", "forecast response was not valid JSON", {
+      durationMs: Math.round(performance.now() - startedAt), error,
+    });
+    return null;
+  })) as ForecastResponse | null;
   const current = body?.current;
   const temperature = current ? asFinite(current.temperature_2m) : null;
   const code = current ? asFinite(current.weather_code) : null;
   if (temperature === null || code === null) {
+    logger.error("weather", "forecast response missed required values", {
+      hasCurrent: current !== undefined,
+      hasTemperature: temperature !== null,
+      hasWeatherCode: code !== null,
+      durationMs: Math.round(performance.now() - startedAt),
+    });
     throw new Error("Weather service returned an unexpected response.");
   }
 
   let rawAqi = 0;
   if (aqiRes && aqiRes.ok) {
-    const aqiBody = (await aqiRes.json().catch(() => null)) as AirQualityResponse | null;
+    const aqiBody = (await aqiRes.json().catch((error: unknown) => {
+      logger.warn("weather", "air quality response was not valid JSON; using fallback", error);
+      return null;
+    })) as AirQualityResponse | null;
     rawAqi = asFinite(aqiBody?.current?.us_aqi) ?? 0;
+  } else if (aqiRes && !aqiRes.ok) {
+    logger.warn("weather", "air quality service returned an error; using fallback", { status: aqiRes.status });
   }
   const roundedAqi = Math.round(rawAqi);
   const aqi: AirQualityData = {
@@ -163,3 +194,4 @@ export async function fetchCurrentWeather(
     lastUpdated,
   };
 }
+import { logger } from "../lib/logger";

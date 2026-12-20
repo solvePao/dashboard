@@ -89,7 +89,9 @@ async function exchangeCredential(credential: string): Promise<void> {
   } catch (err) {
     if (handleUnauthorized(err)) return;
     const message = err instanceof Error ? err.message : "Login failed.";
-    logger.error("auth", "login failed", message);
+    if (!(err instanceof ApiError)) {
+      logger.error("auth", "login failed", err);
+    }
     authError.value = message;
     user.value = null;
     authToken.value = null;

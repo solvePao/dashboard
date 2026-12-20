@@ -58,6 +58,7 @@ pub fn apply_cors(origin: Option<&str>, allowed: &[String], res: Response) -> Re
             // Credentialed requests (the login cookie) require the exact
             // origin above plus this flag; a wildcard origin is never used.
             headers.set("Access-Control-Allow-Credentials", "true")?;
+            headers.set("Access-Control-Expose-Headers", "X-Request-ID")?;
             headers.set("Vary", "Origin")?;
             return Ok(res.with_headers(headers));
         }
@@ -73,6 +74,7 @@ pub fn cors_preflight(origin: Option<&str>, allowed: &[String]) -> Result<Respon
             let headers = res.headers_mut();
             headers.set("Access-Control-Allow-Origin", origin)?;
             headers.set("Access-Control-Allow-Credentials", "true")?;
+            headers.set("Access-Control-Expose-Headers", "X-Request-ID")?;
             headers.set("Vary", "Origin")?;
             headers.set("Access-Control-Allow-Methods", ALLOWED_METHODS)?;
             headers.set("Access-Control-Allow-Headers", ALLOWED_HEADERS)?;

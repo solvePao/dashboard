@@ -30,11 +30,29 @@ export async function searchCities(query: string, signal?: AbortSignal): Promise
   const url =
     `https://geocoding-api.open-meteo.com/v1/search` +
     `?name=${encodeURIComponent(trimmed)}&count=5&language=en&format=json`;
-  const res = await fetch(url, { signal });
+  const startedAt = performance.now();
+  let res: Response;
+  try {
+    res = await fetch(url, { signal });
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    logger.error("geocoding", "city search request failed", {
+      durationMs: Math.round(performance.now() - startedAt), error,
+    });
+    throw error;
+  }
   if (!res.ok) {
+    logger.error("geocoding", "city search service returned an error", {
+      status: res.status, durationMs: Math.round(performance.now() - startedAt),
+    });
     throw new Error("City search failed. Please try again.");
   }
-  const body = (await res.json().catch(() => null)) as GeocodingResponse | null;
+  const body = (await res.json().catch((error: unknown) => {
+    logger.error("geocoding", "city search response was not valid JSON", {
+      durationMs: Math.round(performance.now() - startedAt), error,
+    });
+    return null;
+  })) as GeocodingResponse | null;
   const results = Array.isArray(body?.results) ? body.results : [];
   const options: CityOption[] = [];
   for (const item of results) {
@@ -59,3 +77,4 @@ export async function searchCities(query: string, signal?: AbortSignal): Promise
   }
   return options;
 }
+import { logger } from "../lib/logger";

@@ -1,4 +1,5 @@
 import ringtoneUrl from "../assets/universfield-ringtone-030-437513.mp3";
+import { logger } from "../lib/logger";
 
 /** Browser audio permission never controls invitations. */
 export class CallerRingtone {
@@ -19,7 +20,10 @@ export class CallerRingtone {
       await resume;
       this.blocked(this.context.state !== "running");
       if (this.ringing) void this.tone(this.generation);
-    } catch { this.blocked(true); }
+    } catch (error) {
+      logger.warn("audio", "ringtone audio context could not start", error);
+      this.blocked(true);
+    }
   }
 
   play(waiting: boolean): void {
@@ -53,7 +57,8 @@ export class CallerRingtone {
       this.source = source;
       source.start();
       this.blocked(false);
-    } catch {
+    } catch (error) {
+      logger.warn("audio", "ringtone could not play", error);
       if (this.ringing && generation === this.generation) this.blocked(true);
     }
   }
