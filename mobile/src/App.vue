@@ -8,6 +8,7 @@ import DeviceSettingsModal from "./components/DeviceSettingsModal.vue";
 import CallerWaitingModal from "./components/widgets/CallerWaitingModal.vue";
 import { useDeviceAuth } from "./composables/useDeviceAuth";
 import { useOrientationLock } from "./composables/useOrientationLock";
+import { useScreenWakeLock } from "./composables/useScreenWakeLock";
 import { useWalkieTalkie } from "./composables/useWalkieTalkie";
 import { useWidgetLayout } from "./composables/useWidgetLayout";
 import { useWidgets } from "./composables/useWidgets";
@@ -16,6 +17,7 @@ import { resolveDashboardWidgets } from "./widgets/registry";
 
 const { authState, createSession, expiresAt, handleLocalExpiry, isAuthenticated, qrSvg, shortCode, user } = useDeviceAuth();
 const { isFullscreen, fullscreenSupported, fullscreenPending, fullscreenError, toggleFullscreen } = useOrientationLock();
+useScreenWakeLock();
 const { widgets, refreshWidgets, resetWidgets, startWidgetSync } = useWidgets();
 const showSettingsModal = ref(false);
 
