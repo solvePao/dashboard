@@ -27,15 +27,16 @@ jobs:
     # No Docker daemon or production credentials are exposed to pull requests.
     runs-on: dashboard-public
     container:
-      image: node:26-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214
+      image: node:26-bookworm@sha256:46b1474ea201f33d5e7e48161021d9951de265d886ec0e638ebfb430ac3e84be
     timeout-minutes: 25
     steps:
-      - name: Prepare Linux build toolchain
+      - name: Prepare Node and Rust toolchain
         run: |
-          sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.list.d/debian.sources
-          apt-get -o Acquire::Retries=3 update
-          apt-get install -y --no-install-recommends bash build-essential ca-certificates curl git libssl-dev pkg-config xz-utils
-          rm -rf /var/lib/apt/lists/*
+          node --version
+          npm --version
+          git --version
+          pkg-config --version
+          cc --version
           curl -fsSL https://static.rust-lang.org/rustup/dist/x86_64-unknown-linux-gnu/rustup-init -o /tmp/rustup-init
           chmod 0755 /tmp/rustup-init
           /tmp/rustup-init -y --profile minimal --default-toolchain stable --target wasm32-unknown-unknown
