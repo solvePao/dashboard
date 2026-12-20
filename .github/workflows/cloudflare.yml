@@ -23,26 +23,27 @@ env:
 
 jobs:
   build:
-    # The repository-scoped ARC runner creates an unprivileged Alpine job pod.
+    # The repository-scoped ARC runner creates an unprivileged Linux job pod.
     # No Docker daemon or production credentials are exposed to pull requests.
     runs-on: dashboard-public
     container:
-      image: alpine:3.23@sha256:644c1ad8fc45cc581ab1b5ea7ec1bebc9b037fd4801ad697ca124deb3f9c9332
+      image: node:26-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214
     timeout-minutes: 25
     steps:
-      - name: Prepare Alpine build toolchain
+      - name: Prepare Linux build toolchain
         run: |
-          apk add --no-cache bash build-base ca-certificates curl gcompat git libstdc++ openssl-dev openssl-libs-static pkgconf tar xz
-          curl -fsSL https://nodejs.org/dist/v26.15.0/node-v26.15.0-linux-x64-musl.tar.xz -o /tmp/node.tar.xz
-          echo '849aafad2cb8c9d5c606206d1bb391c09f5f28e6fc09765ec93e6310e3b9229b  /tmp/node.tar.xz' | sha256sum -c -
-          tar -xJf /tmp/node.tar.xz --strip-components=1 -C /usr/local
-          curl -fsSL https://static.rust-lang.org/rustup/dist/x86_64-unknown-linux-musl/rustup-init -o /tmp/rustup-init
+          apt-get update
+          apt-get install -y --no-install-recommends bash build-essential ca-certificates curl git libssl-dev pkg-config xz-utils
+          rm -rf /var/lib/apt/lists/*
+          curl -fsSL https://static.rust-lang.org/rustup/dist/x86_64-unknown-linux-gnu/rustup-init -o /tmp/rustup-init
           chmod 0755 /tmp/rustup-init
           /tmp/rustup-init -y --profile minimal --default-toolchain stable --target wasm32-unknown-unknown
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
           export PATH="$HOME/.cargo/bin:$PATH"
           npm install --global pnpm@12.30.1
       - uses: actions/checkout@v7
+      - name: Trust checked out repository for Git
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Record toolchain versions
         run: |
           node --version
@@ -53,6 +54,7 @@ jobs:
         id: pnpm-store
         run: echo "path=$(pnpm store path)" >> "$GITHUB_OUTPUT"
       - name: Cache pnpm store
+        id: pnpm-store-cache
         uses: actions/cache@v4
         with:
           path: ${{ steps.pnpm-store.outputs.path }}
@@ -60,22 +62,38 @@ jobs:
           restore-keys: |
             pnpm-store-v12-${{ runner.os }}-
       - name: Cache worker build tool
+        id: worker-build-cache
         uses: actions/cache@v4
         with:
           path: |
             ~/.cargo/bin/worker-build
             ~/.cargo/.crates.toml
             ~/.cargo/.crates2.json
-          key: worker-build-v0.9.0-alpine3.23-${{ runner.arch }}
+          key: worker-build-v0.9.0-bookworm-${{ runner.arch }}
       - name: Install build tools and locked dependencies
         timeout-minutes: 18
         run: |
           export PATH="$HOME/.cargo/bin:$PATH"
           bash scripts/run-parallel.sh \
-            'env CARGO_BUILD_JOBS=1 cargo install worker-build --version 0.9.0 --locked' \
+            'cargo install worker-build --version 0.9.0 --locked' \
             'pnpm install --frozen-lockfile --prefer-offline' \
             'pnpm --dir frontend install --frozen-lockfile --prefer-offline' \
             'pnpm --dir mobile install --frozen-lockfile --prefer-offline'
+      - name: Save pnpm store cache
+        if: steps.pnpm-store-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-store-v12-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'frontend/pnpm-lock.yaml', 'mobile/pnpm-lock.yaml') }}
+      - name: Save worker build tool cache
+        if: steps.worker-build-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cargo/bin/worker-build
+            ~/.cargo/.crates.toml
+            ~/.cargo/.crates2.json
+          key: worker-build-v0.9.0-bookworm-${{ runner.arch }}
       - name: Build applications
         timeout-minutes: 12
         run: |
