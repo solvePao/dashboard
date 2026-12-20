@@ -1,4 +1,4 @@
-name: Cloudflare CI
+name: Dashboard CI
 
 on:
   pull_request:
@@ -15,7 +15,7 @@ env:
   VITE_API_URL: https://dashboard-api.solvepao.com
   VITE_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
   WRANGLER_SEND_METRICS: 'false'
-  CARGO_BUILD_JOBS: '1'
+  CARGO_BUILD_JOBS: '2'
   CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '1'
 
 jobs:
