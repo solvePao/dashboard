@@ -11,21 +11,16 @@ export interface LiveEnvelope {
 
 type Handler = (envelope: LiveEnvelope) => void;
 
-interface WalkieSub { groupId: string; observe: boolean }
-
 /**
- * The phone's only WebSocket. Channels (`device`, `pairing`, `walkie`)
+ * The phone's only WebSocket. Channels (`device`, `pairing`)
  * are demuxed here; features subscribe instead of opening sockets.
- * One heartbeat keeps every walkie subscription alive server-side.
  */
 class LiveSocketClient {
   gatewaySocketId = "";
-  callerOwner: { busy: boolean; owner_id: string | null; group_id: string | null } = { busy: false, owner_id: null, group_id: null };
   private ws: WebSocket | null = null;
   private url = "";
   private wanted = false;
   private handlers = new Set<{ channel: string; groupId?: string; handler: Handler }>();
-  private walkieSubs = new Map<string, WalkieSub>();
   private reconnectTimer?: ReturnType<typeof setTimeout>;
   private heartbeat?: ReturnType<typeof setInterval>;
   private attempts = 0;
@@ -42,7 +37,6 @@ class LiveSocketClient {
   disconnect(): void {
     this.wanted = false;
     this.url = "";
-    this.walkieSubs.clear();
     this.disconnectSocket();
   }
 
@@ -78,10 +72,6 @@ class LiveSocketClient {
       this.attempts = 0;
       clearInterval(this.heartbeat);
       this.heartbeat = setInterval(() => this.sendRaw({ channel: "system", type: "heartbeat" }), 10_000);
-      // Re-establish walkie subscriptions and pairing replay on the new socket.
-      for (const sub of this.walkieSubs.values()) {
-        this.sendRaw({ channel: "walkie", type: "subscribe", group_id: sub.groupId, observe: sub.observe, protocol_version: 2 });
-      }
       if (this.url.includes("/live/pairing/")) this.sendRaw({ channel: "pairing", type: "status" });
       this.openWaiters.forEach((resolve) => resolve());
     };
@@ -96,7 +86,6 @@ class LiveSocketClient {
         return;
       }
       if (data.channel === "system" && data.type === "hello" && typeof data.gateway_socket_id === "string") this.gatewaySocketId = data.gateway_socket_id;
-      if (data.channel === "device" && data.status === "caller_ownership") this.callerOwner = { busy: data.busy === true, owner_id: typeof data.owner_id === "string" ? data.owner_id : null, group_id: typeof data.group_id === "string" ? data.group_id : null };
       for (const entry of [...this.handlers]) {
         if (entry.channel !== data.channel) continue;
         if (entry.groupId && entry.groupId !== data.group_id) continue;
@@ -106,14 +95,6 @@ class LiveSocketClient {
     ws.onclose = (event: CloseEvent) => {
       if (this.ws === ws) this.ws = null;
       clearInterval(this.heartbeat);
-      // Media sessions must restart against a fresh room connection; the old
-      // connection_id is gone server-side once this socket drops.
-      for (const entry of [...this.handlers]) {
-        if (entry.channel !== "walkie") continue;
-        try { entry.handler({ channel: "walkie", type: "socket_closed" }); } catch (error) {
-          logger.error("live", "walkie close handler failed", error);
-        }
-      }
       if (this.wanted && this.url) {
         const delay = Math.min(1000 * 2 ** this.attempts, 5000);
         logger.warn("live", "socket closed; reconnect scheduled", {
@@ -152,27 +133,6 @@ class LiveSocketClient {
     const entry = { channel, groupId, handler };
     this.handlers.add(entry);
     return () => { this.handlers.delete(entry); };
-  }
-
-  /** Subscribe to one walkie group on the shared socket (observe = presence only). */
-  subscribeWalkie(groupId: string, observe: boolean, handler: Handler): () => void {
-    const key = `${groupId}:${observe ? "observe" : "media"}`;
-    this.walkieSubs.set(key, { groupId, observe });
-    const unsubscribe = this.subscribe("walkie", handler, groupId);
-    if (this.ws?.readyState === WebSocket.OPEN) {
-      this.sendRaw({ channel: "walkie", type: "subscribe", group_id: groupId, observe, protocol_version: 2 });
-    }
-    return () => {
-      unsubscribe();
-      if (this.walkieSubs.delete(key) && this.ws?.readyState === WebSocket.OPEN) {
-        this.sendRaw({ channel: "walkie", type: "unsubscribe", group_id: groupId, observe, protocol_version: 2 });
-      }
-    };
-  }
-
-  /** Signalling from a media session: always targets the observe=false subscription. */
-  sendWalkie(groupId: string, message: Record<string, unknown>): void {
-    this.sendRaw({ channel: "walkie", group_id: groupId, observe: false, protocol_version: 2, ...message });
   }
 
   sendRaw(value: Record<string, unknown>): void {

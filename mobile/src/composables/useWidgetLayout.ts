@@ -5,7 +5,7 @@ import type { DashboardWidget, DashboardWidgetPanels } from "../widgets/registry
 
 export const DEFAULT_LAYOUT: WidgetLayout = {
   left: ["weather", "clock", "settings"],
-  right: ["walkie_talkie", "stock"],
+  right: ["stock"],
 };
 
 export function normalizeLayout(saved: unknown): WidgetLayout {

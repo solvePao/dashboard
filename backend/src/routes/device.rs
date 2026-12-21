@@ -8,7 +8,6 @@ use crate::services::{AuthService, DeviceService};
 use crate::utils::{
     allowed_origins, is_origin_allowed, json_error, json_ok, parse_cookie_header, request_origin,
 };
-use crate::walkie::repository::WalkieRepository;
 use super::{get_db, validation};
 
 pub async fn create_session(mut req: Request, ctx: RouteContext<()>) -> Result<Response> {
@@ -74,15 +73,7 @@ pub async fn authorize_device(mut req: Request, ctx: RouteContext<()>) -> Result
     )
     .await
     {
-        Ok(res) => {
-            if let Ok(Some(group_id)) = WalkieRepository(&db).first_owned_group_id(user.id).await {
-                let _ = crate::walkie::repository::auto_enroll_account_devices(
-                    &db, &ctx.env, user.id, &group_id,
-                )
-                .await;
-            }
-            json_ok(&res)
-        }
+        Ok(res) => json_ok(&res),
         Err(err) => {
             Delay::from(std::time::Duration::from_secs(crate::common::FAILED_AUTHORIZE_DELAY_SECS)).await;
             err.to_response()
@@ -218,7 +209,7 @@ pub async fn live_pairing(req: Request, ctx: RouteContext<()>) -> Result<Respons
     forward_gateway_socket(&req, &stub, "https://gateway/ws", "Failed to reach live gateway.", "pairing", &session_id).await
 }
 
-/// Single mux socket for an authorized device (channels `device` + `walkie`).
+/// Single mux socket for an authorized device (device channel).
 pub async fn live_device(
     req: Request,
     ctx: RouteContext<()>,
@@ -322,27 +313,8 @@ pub async fn revoke_device(req: Request, ctx: RouteContext<()>) -> Result<Respon
     // self-disconnect; any other own-device deletion is a revocation.
     let kind = validation::resolve_lifecycle_kind(&auth_token, &token_to_revoke);
 
-    let group_ids = match WalkieRepository(&db)
-        .device_group_ids(user.id, &token_to_revoke)
-        .await
-    {
-        Ok(group_ids) => group_ids,
-        Err(err) => return err.to_response(),
-    };
-    // Revoke authorization first. No outstanding ticket can reconnect while teardown runs.
     match DeviceService::revoke_device(&db, &ctx.env, user.id, &token_to_revoke, kind).await {
-        Ok(revoked) => {
-            let cleanup_pending = crate::walkie::repository::invalidate_device_groups(
-                &ctx.env,
-                &token_to_revoke,
-                group_ids,
-            )
-            .await;
-            Ok(
-                json_ok(&serde_json::json!({"revoked":revoked,"cleanup_pending":cleanup_pending}))?
-                    .with_status(if cleanup_pending { 202 } else { 200 }),
-            )
-        }
+        Ok(revoked) => json_ok(&serde_json::json!({"revoked": revoked})),
         Err(err) => err.to_response(),
     }
 }
@@ -411,8 +383,8 @@ pub async fn save_device_widgets(mut req: Request, ctx: RouteContext<()>) -> Res
         Err(err) => return err.to_response(),
     };
 
-    match crate::walkie::repository::save_widgets(&db, &ctx.env, user.id, &token, widgets).await {
-        Ok((widgets,cleanup_pending)) => Ok(json_ok(&serde_json::json!({"widgets":widgets,"cleanup_pending":cleanup_pending}))?.with_status(if cleanup_pending {202}else{200})),
+    match DeviceService::save_device_widgets(&db, &ctx.env, user.id, &token, widgets).await {
+        Ok(widgets) => json_ok(&WidgetsResponse { widgets }),
         Err(err) => err.to_response(),
     }
 }

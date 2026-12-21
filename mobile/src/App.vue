@@ -1,15 +1,13 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, reactive, ref, watch } from "vue";
+import { computed, onMounted, reactive, ref, watch } from "vue";
 import DashboardWidgetPanel from "./components/DashboardWidgetPanel.vue";
 import HorizontalSplitLayout from "./components/HorizontalSplitLayout.vue";
 import DeviceLeftPanel from "./components/DeviceLeftPanel.vue";
 import DevicePairingView from "./components/DevicePairingView.vue";
 import DeviceSettingsModal from "./components/DeviceSettingsModal.vue";
-import CallerWaitingModal from "./components/widgets/CallerWaitingModal.vue";
 import { useDeviceAuth } from "./composables/useDeviceAuth";
 import { useOrientationLock } from "./composables/useOrientationLock";
 import { useScreenWakeLock } from "./composables/useScreenWakeLock";
-import { useWalkieTalkie } from "./composables/useWalkieTalkie";
 import { useWidgetLayout } from "./composables/useWidgetLayout";
 import { useWidgets } from "./composables/useWidgets";
 import { WIDGET_SIDES, type WidgetKey, type WidgetSide } from "./types/layout";
@@ -25,15 +23,6 @@ const userId = computed(() => isAuthenticated.value ? user.value?.id : undefined
 const availableWidgets = computed(() => resolveDashboardWidgets(widgets.value, userId.value === undefined ? null : user.value));
 const { layout, panels, layoutSaveFailed, moveWidget: saveWidgetMove, resetLayout: resetSavedLayout } = useWidgetLayout(userId, availableWidgets);
 const selected = reactive<Record<WidgetSide, WidgetKey | null>>({ left: null, right: null });
-const instantCallerSide = ref<WidgetSide>();
-
-const callerSide = computed(() => WIDGET_SIDES.find((side) => panels.value[side].some((widget) => widget.key === "walkie_talkie")));
-const callerGroup = computed(() => {
-  const widget = widgets.value.find((item) => item.widget_key === "walkie_talkie" && item.enabled);
-  return typeof widget?.config.group_id === "string" ? widget.config.group_id : null;
-});
-const caller = useWalkieTalkie(callerGroup, computed(() => callerSide.value !== undefined));
-
 watch(userId, (id) => {
   selected.left = null;
   selected.right = null;
@@ -46,14 +35,6 @@ watch(panels, (next) => {
   for (const side of WIDGET_SIDES) {
     if (!next[side].some((widget) => widget.key === selected[side])) selected[side] = null;
   }
-});
-
-watch(caller.incomingSequence, () => {
-  const side = callerSide.value;
-  if (!side || selected[side] === "walkie_talkie") return;
-  instantCallerSide.value = side;
-  selected[side] = "walkie_talkie";
-  void nextTick(() => { instantCallerSide.value = undefined; });
 });
 
 onMounted(() => { startWidgetSync(); });
@@ -82,7 +63,6 @@ function resetLayout(): void {
           :key="layout.left.join(',')"
           v-model="selected.left"
           :widgets="panels.left"
-          :skip-transition="instantCallerSide === 'left'"
           @open-settings="showSettingsModal = true"
         />
         <DeviceLeftPanel v-else />
@@ -94,7 +74,6 @@ function resetLayout(): void {
           :key="layout.right.join(',')"
           v-model="selected.right"
           :widgets="panels.right"
-          :skip-transition="instantCallerSide === 'right'"
           @open-settings="showSettingsModal = true"
         />
         <DevicePairingView
@@ -109,7 +88,6 @@ function resetLayout(): void {
       </template>
     </HorizontalSplitLayout>
 
-    <CallerWaitingModal v-if="callerSide" :target="`.mo-split-${callerSide}`" />
 
     <!-- Settings & Profile Modal -->
     <DeviceSettingsModal

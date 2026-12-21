@@ -7,7 +7,7 @@ export function livePairingUrl(sessionId: string): string {
   return `${base}/api/live/pairing/${sessionId}`;
 }
 
-/** Single mux socket URL (authorized): channels `device` + `walkie`. */
+/** Single mux socket URL (authorized): device channel. */
 export function liveDeviceUrl(token: string): string {
   const base = API_BASE_URL.replace(/^http/, "ws");
   return `${base}/api/live/device/${token}`;

@@ -3,7 +3,6 @@ import DeviceAuthorizedMinimalView from "../components/DeviceAuthorizedMinimalVi
 import SettingsWidget from "../components/widgets/SettingsWidget.vue";
 import type { PagerItem } from "../components/VerticalSlidePager.vue";
 import WeatherWidget from "../components/widgets/WeatherWidget.vue";
-import WalkieTalkieWidget from "../components/widgets/WalkieTalkieWidget.vue";
 import StockWidget from "../components/widgets/StockWidget.vue";
 import type { UserProfile } from "../types/auth";
 import type { WidgetKey, WidgetSide } from "../types/layout";
@@ -39,13 +38,6 @@ const MOBILE_WIDGET_REGISTRY: readonly MobileWidgetEntry[] = [
     label: "Clock",
     component: DeviceAuthorizedMinimalView,
     resolveProps: (_, user) => ({ user }),
-  },
-  {
-    key: "walkie_talkie",
-    label: "Caller",
-    component: WalkieTalkieWidget,
-    reserveNavigationSpace: true,
-    resolveProps: (widget) => widget ? { config: widget.config } : null,
   },
   {
     key: "stock",

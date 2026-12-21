@@ -192,7 +192,11 @@ flowchart TD
 2. The user inputs the pairing code shown on the mobile screen (or scans its QR code).
 3. The web dashboard issues `POST /api/devices/:token/reauthorize` with `{ "code": "..." }` and the user's session JWT.
 4. The backend validates device ownership, commits the existing device token into the mobile's pending `PairingObject`, and extends `expires_at` in D1 by 6 months.
-5. The mobile receives the existing token, reconnects to `GET /api/devices/ws/:token`, and calls `GET /api/devices/me/widgets` to immediately restore its full widget configuration and walkie memberships.
+5. The mobile receives the existing token, reconnects to `GET /api/devices/ws/:token`, and calls `GET /api/devices/me/widgets` to immediately restore its full widget configuration.
+
+### Retired Caller data
+
+Migration `0006_remove_walkie_talkie.sql` removes Caller widget rows and the Caller-specific tables. Historical migrations remain in place so existing databases and new installations follow the same migration history. The `WalkieGroupObject` export is marked deleted; the shared client gateway removes its legacy Caller ownership key when an instance next handles a request or an existing alarm. Dormant instances may retain that key until they wake.
 
 ### Real-Time Device Revocation
 1. Authorized mobile device opens `GET /api/devices/ws/:token` to connect a hibernatable WebSocket to its dedicated `DeviceObject` (`idFromName(device_token)`).
