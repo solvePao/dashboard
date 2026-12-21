@@ -27,9 +27,9 @@ env:
 
 jobs:
   build:
-    # The repository-scoped ARC runner creates an unprivileged Linux job pod.
+    # The generic org-level ARC runner creates an unprivileged Linux job pod.
     # No Docker daemon or production credentials are exposed to pull requests.
-    runs-on: dashboard-public
+    runs-on: solvepao-ci
     container:
       image: node:26-bookworm@sha256:46b1474ea201f33d5e7e48161021d9951de265d886ec0e638ebfb430ac3e84be
     timeout-minutes: 25
