@@ -111,3 +111,21 @@ jobs:
           cd backend
           pnpm exec cf build --mode production
           test -d .cloudflare/output
+
+  build:
+    # Keep the required branch protection check stable as individual jobs change.
+    if: ${{ always() }}
+    needs: [build-api, build-web, validate-api]
+    runs-on: solvepao-ci
+    timeout-minutes: 5
+    steps:
+      - name: Check build results
+        env:
+          API_RESULT: ${{ needs.build-api.result }}
+          WEB_RESULT: ${{ needs.build-web.result }}
+          VALIDATION_RESULT: ${{ needs.validate-api.result }}
+        run: |
+          if [ "$API_RESULT" != success ] || [ "$WEB_RESULT" != success ] || [ "$VALIDATION_RESULT" != success ]; then
+            echo "build-api=$API_RESULT build-web=$WEB_RESULT validate-api=$VALIDATION_RESULT"
+            exit 1
+          fi
