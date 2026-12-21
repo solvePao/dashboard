@@ -1,4 +1,5 @@
 name: Dashboard CI
+run-name: Dashboard build and verification
 
 on:
   push:
