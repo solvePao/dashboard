@@ -117,6 +117,8 @@ jobs:
     if: ${{ always() }}
     needs: [build-api, build-web, validate-api]
     runs-on: solvepao-ci
+    container:
+      image: node:26-bookworm@sha256:46b1474ea201f33d5e7e48161021d9951de265d886ec0e638ebfb430ac3e84be
     timeout-minutes: 5
     steps:
       - name: Check build results
