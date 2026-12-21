@@ -74,8 +74,6 @@ mobile/
     │   │   ├── WeatherWidget.vue  # Full weather display with multi-city horizontal swipe animation
     │   │   ├── WeatherEffects.vue # GPU-accelerated atmospheric visual shaders
     │   │   ├── StockWidget.vue    # Full stock display with live quotes & detail inspection mode
-    │   │   ├── WalkieTalkieWidget.vue # Compact Caller / Walkie-talkie live calling interface
-    │   │   ├── CallerWaitingModal.vue # Scoped dialog anchored to the panel hosting the Caller widget
     │   │   └── SettingsWidget.vue     # Single-button widget that opens the full-width Settings page
     │
     ├── styles/                    # Decoupled stylesheets
@@ -104,7 +102,6 @@ flowchart TD
         SettingsModal["DeviceSettingsModal.vue"]
         LayoutSettings["WidgetLayoutSettings.vue"]
         Pager["VerticalSlidePager.vue"]
-        WaitModal["CallerWaitingModal.vue"]
     end
 
     App --> SplitLayout
@@ -116,21 +113,18 @@ flowchart TD
     WidgetPanelRight --> Pager
     App --> SettingsModal
     SettingsModal --> LayoutSettings
-    App --> WaitModal
 
     subgraph ComposablesLayer["Composables Layer (src/composables/)"]
         useDeviceAuth["useDeviceAuth()"]
         useOrientationLock["useOrientationLock()"]
         useWidgetLayout["useWidgetLayout()"]
         useWidgets["useWidgets()"]
-        useWalkieTalkie["useWalkieTalkie()"]
     end
 
     App --> useDeviceAuth
     App --> useOrientationLock
     App --> useWidgetLayout
     App --> useWidgets
-    App --> useWalkieTalkie
     LayoutSettings --> useWidgetLayout
 
     subgraph ServicesLayer["Services Layer (src/services/)"]
@@ -168,7 +162,7 @@ flowchart TD
    - **`layout.ts`**:
      - `SplitRatio`: `"50-50" | "30-70" | "70-30"`.
      - `WidgetSide`: `"left" | "right"`.
-     - `WidgetKey`: `"weather" | "clock" | "walkie_talkie" | "stock" | "settings"`.
+     - `WidgetKey`: `"weather" | "clock" | "stock" | "settings"`.
      - `WidgetLayout`: `Record<WidgetSide, WidgetKey[]>`.
      - `WIDGET_SIDES`: `["left", "right"]`.
 
@@ -185,7 +179,7 @@ flowchart TD
 
 4. **`src/composables/` (Reactive Controllers)**
    - **`useDeviceAuth.ts`**: Manages the full pairing lifecycle. Displays the backend's canonical `short_code` (with a local `deriveShortCode` fallback), tracks `authState`, restores saved tokens via `restoreExistingToken` (clears storage only on 401/403; keeps the token and offers retry on network errors), initializes sessions via `createSession`, re-verifies saved tokens first inside `checkAuth`, and cleans up tokens via `disconnect`.
-   - **`useWidgetLayout.ts`**: Controls bidirectional widget placement across left and right panels with localStorage persistence per authenticated user, handles empty panels gracefully, and provides reordering and default layout restoration.
+   - **`useWidgetLayout.ts`**: Controls bidirectional widget placement across left and right panels with localStorage persistence per authenticated user, handles empty panels gracefully, and provides reordering and default layout restoration. Saved layouts are normalized against the current default layout, so removed widget keys are ignored while the positions of remaining widgets are preserved.
    - **`useOrientationLock.ts`**: Monitors screen orientation and document fullscreen state. Requests `screen.orientation.lock("landscape")` when supported and provides `toggleFullscreen`.
    - **`useTheme.ts`**: Weather-driven adaptive theme controller (`syncWeatherTheme`). Automatically sets Light mode during daytime weather and Dark mode during nighttime or dark severe storms (thunderstorms, duststorms), with a local solar time fallback (6 AM - 6 PM) and zero manual UI toggles.
 
@@ -195,11 +189,10 @@ flowchart TD
    - **`WidgetLayoutSettings.vue`**: UI inside `DeviceSettingsModal` to move widgets between left and right panels or reorder within a panel, with instant layout reset to default.
    - **`DeviceLeftPanel.vue`**: Unauthenticated left pane presenting the 3-step actionable pairing guide (`DevicePairingSteps`) with live status pill, fullscreen toggle, and real-time auto-pairing indicators.
    - **`DevicePairingView.vue`**: Unauthenticated right pane displaying the backend-generated QR code SVG, short pairing code, and session expiry countdown.
-   - **`CallerWaitingModal.vue`**: Call waiting dialog scoped and teleported to whichever panel hosts the Caller widget (`.mo-split-${callerSide}`).
 
 6. **`src/styles/` (Modular Styling)**
    - **`theme.css`**: Tailwind CSS v4 color tokens and dark mode overrides.
-   - **`orientation.css`**: Defines `.orientation-locked-container` with `container: mo-app / size`, applies a 90-degree CSS rotation in portrait mode, and exposes visually remapped `--mo-safe-top/right/bottom/left` CSS custom properties so safe-area insets match the rotated axes. All active components scale via CSS container queries (`@container mo-app`, `mo-panel`, `pairing`, `pairing-left`, `clock-panel`, `weather`, `stock`, `caller`) instead of viewport-relative `vw`/`vh` units or `sm:`/`md:` breakpoints.
+   - **`orientation.css`**: Defines `.orientation-locked-container` with `container: mo-app / size`, applies a 90-degree CSS rotation in portrait mode, and exposes visually remapped `--mo-safe-top/right/bottom/left` CSS custom properties so safe-area insets match the rotated axes. All active components scale via CSS container queries (`@container mo-app`, `mo-panel`, `pairing`, `pairing-left`, `clock-panel`, `weather`, `stock`) instead of viewport-relative `vw`/`vh` units or `sm:`/`md:` breakpoints.
 
 ---
 
@@ -269,7 +262,6 @@ sequenceDiagram
 - **Clock Sizing & Centering**: Analog Clock, Digital Clock (using fluid `clamp()` typography), and Month Calendar are centered vertically and horizontally, avoiding overflow on small viewports.
 - **Weather Widget Hero**: High, Low, and Feels Like are stacked right-aligned with enlarged font and pill badges for clear readability.
 - **Stock Widget Terminal Cleanup**: Removed legacy `BBG` / `MATRIX` tags and bottom command bars; simplified interval dropdown labels to concise forms (`1D`, `5D`, `1M`, etc.); replaced live text near the status indicator with a clean pulsing green dot.
-- **Caller Widget Fluid Scaling**: Replaced fixed Tailwind sizes and the single `340px` breakpoint across `WalkieTalkieWidget`, `CallerFeaturedInvitation`, `CallerInvitations`, and `WalkieAvatarCluster` with `clamp(..., min(cqw, cqh), ...)` container-query scaling inside the `caller` container (keeping `overflow-y-auto` strictly as a fallback for unusually long lists/alerts). Side-docks call actions vertically on wide-short panels (`min-width: 340px` & `max-height: 380px`, or `min-width: 290px` & `max-height: 280px`) and hides the non-essential footnote when space is tight (`max-height: 360px` or `max-width: 320px`).
 
 ---
 

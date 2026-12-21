@@ -118,8 +118,8 @@ export function useDeviceAuth() {
         await createSession();
         statusMessage.value =
           "Device access was revoked from the web dashboard. Scan QR code to reconnect.";
-      } else if (body.status === "widgets_updated" || body.status === "walkie_activate") {
-        // Notify listeners (widgets refresh, walkie incoming call auto-activates)
+      } else if (body.status === "widgets_updated") {
+        // Notify listeners to refresh widgets.
         notifyDeviceSocketListeners(body);
       }
     });

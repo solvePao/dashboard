@@ -1,7 +1,3 @@
-#[cfg(not(any(test, coverage)))]
-pub mod walkie;
-#[cfg(not(any(test, coverage)))]
-pub use walkie::room::WalkieGroupObject;
 pub mod common;
 pub mod db;
 pub mod models;
@@ -93,28 +89,6 @@ async fn main(mut req: Request, env: Env, context: Context) -> Result<Response> 
         .get_async("/api/device-widgets", |req, ctx| async move {
             routes::device::get_own_widgets(req, ctx).await
         })
-        .get_async("/api/walkie-talkie/groups", |req, ctx| async move { walkie::api::handle(req, ctx).await })
-        .post_async("/api/walkie-talkie/groups", |req, ctx| async move { walkie::api::handle(req, ctx).await })
-        .post_async("/api/walkie-talkie/join", |req, ctx| async move { walkie::api::handle(req, ctx).await })
-        .patch_async("/api/walkie-talkie/groups/:group", |req, ctx| async move { walkie::api::handle(req, ctx).await })
-        .delete_async("/api/walkie-talkie/groups/:group", |req, ctx| async move { walkie::api::handle(req, ctx).await })
-        .post_async("/api/walkie-talkie/groups/:group/invite", |req, ctx| async move { walkie::api::handle(req, ctx).await })
-        .delete_async("/api/walkie-talkie/groups/:group/invite", |req, ctx| async move { walkie::api::handle(req, ctx).await })
-        .delete_async("/api/walkie-talkie/groups/:group/members/:member", |req, ctx| async move { walkie::api::handle(req, ctx).await })
-        .get_async("/api/walkie-talkie/device-code", |req, ctx| async move { walkie::api::handle(req, ctx).await })
-        .post_async("/api/walkie-talkie/device-code", |req, ctx| async move { walkie::api::handle(req, ctx).await })
-        .delete_async("/api/walkie-talkie/device-code", |req, ctx| async move { walkie::api::handle(req, ctx).await })
-        .post_async("/api/walkie-talkie/groups/:group/device-preview", |req, ctx| async move { walkie::api::handle(req, ctx).await })
-        .post_async("/api/walkie-talkie/groups/:group/devices", |req, ctx| async move { walkie::api::handle(req, ctx).await })
-        .post_async("/api/walkie-talkie/active", |req, ctx| async move { walkie::api::handle(req, ctx).await })
-        .post_async("/api/walkie-talkie/activity", |req, ctx| async move { walkie::api::handle(req, ctx).await })
-        .post_async("/api/walkie-talkie/memberships", |req, ctx| async move { walkie::api::handle(req, ctx).await })
-        .post_async("/api/walkie-talkie/availability", |req, ctx| async move { walkie::api::handle(req, ctx).await })
-        .post_async("/api/walkie-talkie/diagnostics", |req, ctx| async move { walkie::api::handle(req, ctx).await })
-        .post_async("/api/walkie-talkie/connect", |req, ctx| async move { walkie::api::handle(req, ctx).await })
-        .post_async("/api/walkie-talkie/call-state", |req, ctx| async move { walkie::api::handle(req, ctx).await })
-        .post_async("/api/walkie-talkie/media", |req, ctx| async move { walkie::api::handle(req, ctx).await })
-        .post_async("/api/walkie-talkie/wake", |req, ctx| async move { walkie::api::handle(req, ctx).await })
         .run(req, env)
         .await
         .map_err(|error| {
@@ -152,6 +126,7 @@ async fn main(mut req: Request, env: Env, context: Context) -> Result<Response> 
     apply_cors(origin.as_deref(), &allowed, res)
 }
 
+#[cfg(not(any(test, coverage)))]
 fn request_id(req: &Request) -> String {
     req.headers()
         .get("X-Request-ID")
@@ -196,7 +171,6 @@ fn safe_route(path: &str) -> String {
         ["api", "devices", ..] => "/api/devices/:route".to_string(),
         ["api", "device-widgets"] => "/api/device-widgets".to_string(),
         ["api", "live", ..] => "/api/live".to_string(),
-        ["api", "walkie-talkie", ..] => "/api/walkie-talkie".to_string(),
         _ => "/other".to_string(),
     }
 }

@@ -214,9 +214,7 @@ impl DeviceNotifier for DoDeviceNotifier {
         self.deliver(device_token, crate::objects::widgets_updated_payload()).await;
     }
 
-    async fn notify_walkie_activate(&self, device_token: &str, group_id: &str) {
-        self.deliver(device_token, crate::objects::walkie_activate_payload(group_id)).await;
-    }
+
 }
 
 #[cfg(not(any(test, coverage)))]

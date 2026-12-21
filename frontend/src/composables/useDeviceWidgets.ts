@@ -239,18 +239,6 @@ export function useDeviceWidgets(deviceTokenSource: MaybeRefOrGetter<string>) {
     return persist(widgets.value.filter((w) => w.widget_key !== key));
   }
 
-  async function setWalkieTalkieGroup(groupId: string | null): Promise<boolean> {
-    const next = widgets.value.filter(w => w.widget_key !== "walkie_talkie");
-    next.push({ widget_key: "walkie_talkie", enabled: true, config: { group_id: groupId } });
-    return persist(next);
-  }
-
-  /** Clears screen widgets (e.g. weather, stock) while preserving phone features like walkie_talkie. */
-  async function clearScreenWidgets(): Promise<boolean> {
-    const next = widgets.value.filter(w => w.widget_key === "walkie_talkie");
-    return persist(next);
-  }
-
   /** Clears every widget (the dropdown's "None" choice). */
   async function clearWidgets(): Promise<boolean> {
     return persist([]);
@@ -279,7 +267,5 @@ export function useDeviceWidgets(deviceTokenSource: MaybeRefOrGetter<string>) {
     setWidgetEnabled,
     removeWidget,
     clearWidgets,
-    clearScreenWidgets,
-    setWalkieTalkieGroup,
   };
 }

@@ -27,7 +27,6 @@ import { getWidgetDefinition, WIDGET_REGISTRY } from "../widgets/registry";
 import { useAuth } from "../composables/useAuth";
 import { useDeviceWidgets } from "../composables/useDeviceWidgets";
 import CityPickerModal from "./CityPickerModal.vue";
-import WalkieTalkieSettings from "./WalkieTalkieSettings.vue";
 import StockPickerModal from "./StockPickerModal.vue";
 
 const props = defineProps<{
@@ -56,13 +55,10 @@ const {
   setStockPeriod,
   setWidgetEnabled,
   removeWidget,
-  clearScreenWidgets,
-  setWalkieTalkieGroup,
+  clearWidgets,
 } = widgetsApi;
 
-const callerGroupCount = ref<number | null>(null);
-
-const WIDGET_ORDER = ["weather", "stock", "walkie_talkie"];
+const WIDGET_ORDER = ["weather", "stock"];
 
 const orderedWidgets = computed(() =>
   [...widgets.value].sort((a, b) => {
@@ -72,31 +68,10 @@ const orderedWidgets = computed(() =>
   })
 );
 
-const walkieWidget = computed(() =>
-  widgets.value.find((w) => w.widget_key === "walkie_talkie")
-);
-
-function callerSummary(): string {
-  if (callerGroupCount.value === null) return "Live group audio calls";
-  if (callerGroupCount.value === 0) return "No groups yet — click + New group";
-  return `${callerGroupCount.value} ${callerGroupCount.value === 1 ? "group" : "groups"}`;
-}
-
 function widgetSummary(widget: DeviceWidget): string {
   if (widget.widget_key === "weather") return weatherSummary(widget);
   if (widget.widget_key === "stock") return stockSummary(widget);
-  if (widget.widget_key === "walkie_talkie") return callerSummary();
   return "";
-}
-
-async function handleEnableWalkie(): Promise<void> {
-  if (walkieWidget.value) {
-    if (!walkieWidget.value.enabled) {
-      await setWidgetEnabled("walkie_talkie", true).catch(() => undefined);
-    }
-  } else {
-    await setWalkieTalkieGroup(null).catch(() => undefined);
-  }
 }
 
 const revoking = ref(false);
@@ -171,8 +146,8 @@ async function handleRevoke(): Promise<void> {
 }
 
 function handlePickNone(): void {
-  if (widgets.value.every((w) => w.widget_key === "walkie_talkie")) return;
-  void clearScreenWidgets().catch(() => undefined);
+  if (widgets.value.length === 0) return;
+  void clearWidgets().catch(() => undefined);
 }
 
 function handlePickWidget(key: string): void {
@@ -180,8 +155,6 @@ function handlePickWidget(key: string): void {
     showCityModal.value = true;
   } else if (key === "stock") {
     showStockModal.value = true;
-  } else if (key === "walkie_talkie") {
-    void handleEnableWalkie();
   }
 }
 
@@ -224,7 +197,6 @@ onMounted(() => {
 watch(
   () => props.device.token,
   () => {
-    callerGroupCount.value = null;
     void load().catch(() => undefined);
   }
 );
@@ -293,7 +265,7 @@ watch(
 
     <p v-if="widgetsNotice" role="status" class="rounded-xl border border-border bg-muted p-3 text-xs text-muted-foreground">{{ widgetsNotice }}</p>
 
-    <!-- Widgets Configuration Card (includes Weather, Stocks & Caller) -->
+    <!-- Widgets Configuration Card (includes Weather and Stocks) -->
     <div class="fe-manage-widgets-card rounded-xl border border-border bg-card p-4 text-card-foreground shadow-sm sm:rounded-2xl sm:p-6">
       <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border/80 pb-4">
         <div>
@@ -330,7 +302,7 @@ watch(
                   <span class="block font-medium">None</span>
                   <span class="block truncate text-xs text-muted-foreground">Show nothing</span>
                 </span>
-                <Check v-if="widgets.every((w) => w.widget_key === 'walkie_talkie')" class="h-4 w-4 shrink-0 text-primary" />
+                <Check v-if="widgets.length === 0" class="h-4 w-4 shrink-0 text-primary" />
               </DropdownMenuItem>
               <DropdownMenuItem
                 v-for="entry in WIDGET_REGISTRY"
@@ -363,7 +335,7 @@ watch(
         class="mt-6 rounded-xl border border-dashed border-border p-8 text-center text-xs text-muted-foreground"
       >
         <p class="font-medium text-foreground text-sm">No widgets active</p>
-        <p class="mt-1">Click "Add widget" above to display weather, markets, or Caller on this mobile device.</p>
+        <p class="mt-1">Click "Add widget" above to display weather or markets on this mobile device.</p>
       </div>
 
       <ul v-else class="mt-4 space-y-2.5">
@@ -537,22 +509,6 @@ watch(
             </p>
           </div>
 
-          <!-- Caller Groups Panel inside Device Widgets -->
-          <div
-            v-if="widget.widget_key === 'walkie_talkie'"
-            class="border-t border-border/60 pt-3"
-          >
-            <WalkieTalkieSettings
-              :key="device.token"
-              :device-token="device.token"
-              :group-id="typeof widget.config?.group_id === 'string' ? widget.config.group_id : null"
-              :enabled="widget.enabled"
-              :saving="saving"
-              @assigned="setWalkieTalkieGroup"
-              @changed="load"
-              @count="callerGroupCount = $event"
-            />
-          </div>
         </li>
       </ul>
     </div>

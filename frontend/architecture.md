@@ -59,8 +59,7 @@ frontend/
     │   ├── SignInPrompt.vue       # Unauthenticated callout banner
     │   ├── ConnectedDevicesList.vue# Container for paired mobile devices list
     │   ├── DeviceItemRow.vue      # Individual paired device row with manage and re-pair actions
-    │   ├── DeviceManageView.vue   # Mobile phone configuration view with unified Device Widgets (Weather cities, Stock watchlist & performance period, and Caller groups)
-    │   ├── WalkieTalkieSettings.vue# Caller groups panel rendered inside the Device Widgets Caller row, using AppDialog variant="drawer" for group/device panels
+    │   ├── DeviceManageView.vue   # Mobile phone configuration view with unified Device Widgets (Weather cities and Stock watchlist & performance period)
     │   ├── CityPickerModal.vue    # Search and select city modal for Weather widget
     │   ├── StockPickerModal.vue   # All-markets stock/index/crypto search & currency pair picker modal for Stock widget
     │   ├── AddDeviceModal.vue     # Dialog for pairing new mobile devices
@@ -189,8 +188,7 @@ flowchart TD
    - **`AddDeviceModal.vue` / `RepairDeviceModal.vue`**: Dialogs for pairing new devices and re-authorizing existing devices with 44px touch targets.
    - **`ConnectedDevicesList.vue`**: Container for paired mobile devices with responsive header layout.
    - **`DeviceItemRow.vue`**: Device card featuring 2-button bottom action grid on mobile screens for thumb-friendly Re-pair and Manage workflows.
-   - **`DeviceManageView.vue`**: Manage view with reactive `useDeviceWidgets` token handling and a unified **Device Widgets** list containing Weather, Stocks & Markets, and Caller (`walkie_talkie`). Caller remains visible with a disabled banner when toggled off.
-   - **`WalkieTalkieSettings.vue`**: Caller groups management panel embedded inside the Device Widgets Caller row, using portaled `<AppDialog variant="drawer">` panels for Create, Manage, Add device (6-box segmented PIN input), Rename, and Delete with inline error alerts and non-truncated mobile member status rows.
+   - **`DeviceManageView.vue`**: Manage view with reactive `useDeviceWidgets` token handling and a unified **Device Widgets** list containing Weather and Stocks & Markets.
    - **`StockPickerModal.vue`**: Unified **All Markets** stock/crypto/index search and Currency Pair picker (without market filter pills or Popular Pairs chips), with responsive mobile stacking for the From/Swap/To selectors.
 
 6. **`src/styles/` (Modular Styling)**
@@ -231,7 +229,7 @@ flowchart TD
 4. On success, `useDevices.fetchDevices` updates device status and the modal automatically dismisses.
 
 ### Widget & Mobile Viewport Enhancements
-- **Unified Device Widgets**: Weather, Stocks & Markets, and Caller (`walkie_talkie`) are registered in `WIDGET_REGISTRY` (`src/widgets/registry.ts`) and rendered inside one **Device Widgets** list in `DeviceManageView.vue` (added via the "Add widget" dropdown).
+- **Unified Device Widgets**: Weather and Stocks & Markets are registered in `WIDGET_REGISTRY` (`src/widgets/registry.ts`) and rendered inside one **Device Widgets** list in `DeviceManageView.vue` (added via the "Add widget" dropdown).
 - **Mobile Viewport Scrolling**: Mobile layout uses dynamic viewport height units (`100dvh`), `pb-safe`, and generous bottom margin (`pb-28 sm:pb-10`) to ensure content is fully scrollable past mobile browser bars.
 - **Upward Slide Dialogs**: `AppDialog.vue` renders mobile sheets with native upward slide animations (`slide-in-from-bottom` / `slide-out-to-bottom`) and blurred overlays.
 

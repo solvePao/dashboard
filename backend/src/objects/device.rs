@@ -15,12 +15,3 @@ pub fn widgets_updated_payload() -> serde_json::Value {
         "message": "Widget configuration was updated from the web dashboard."
     })
 }
-
-/// Payload pushed to live device sockets when an incoming walkie-talkie call/activation occurs.
-pub fn walkie_activate_payload(group_id: &str) -> serde_json::Value {
-    serde_json::json!({
-        "status": "walkie_activate",
-        "group_id": group_id,
-        "message": "Incoming walkie-talkie call."
-    })
-}
