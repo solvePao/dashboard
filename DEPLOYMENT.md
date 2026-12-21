@@ -11,7 +11,7 @@ Production CI/CD, release workflows, webhook receiver config, GitHub environment
 - Frontend (`dashboard-homehub`, `homehub.solvepao.com`): [frontend/cloudflare.config.ts](frontend/cloudflare.config.ts)
 - Mobile (`dashboard-nest`, `nest.solvepao.com`): [mobile/cloudflare.config.ts](mobile/cloudflare.config.ts)
 - Backend API (`backend-production`, `dashboard-api.solvepao.com`, D1 `dashboard`): [backend/cloudflare.config.ts](backend/cloudflare.config.ts) & [backend/wrangler.config.ts](backend/wrangler.config.ts)
-- Untrusted CI: [.github/workflows/cloudflare.yml](.github/workflows/cloudflare.yml) (runs on `solvepao-ci` in K3s `runners-solvepao`). Uses repo variable `GOOGLE_CLIENT_ID`.
+- Untrusted CI: [.github/workflows/cloudflare.yml](.github/workflows/cloudflare.yml) (runs on `solvepao-ci` in isolated K3s `runners-ci` namespace using parallel official `rust:1-bookworm` `build-api` ‖ `node:26-bookworm` `build-web` → `validate-api`). Uses repo variable `GOOGLE_CLIENT_ID`.
 
 ```sh
 pnpm install --frozen-lockfile
