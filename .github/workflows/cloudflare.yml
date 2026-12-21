@@ -26,54 +26,108 @@ env:
   GIT_CONFIG_VALUE_0: main
 
 jobs:
-  build:
-    # The generic org-level ARC runner creates an unprivileged Linux job pod.
-    # No Docker daemon or production credentials are exposed to pull requests.
+  build-api:
+    # Official upstream Rust container; runs in parallel with build-web on solvepao-ci.
     runs-on: solvepao-ci
     container:
-      image: node:26-bookworm@sha256:46b1474ea201f33d5e7e48161021d9951de265d886ec0e638ebfb430ac3e84be
+      image: rust:1-bookworm@sha256:ee8a3230f0354f37138a93947f3e75893448215e160623e125340aa2da114b1d
     timeout-minutes: 25
     steps:
-      - name: Prepare Node and Rust toolchain
-        run: |
-          node --version
-          npm --version
-          git --version
-          pkg-config --version
-          cc --version
-          curl -fsSL https://static.rust-lang.org/rustup/dist/x86_64-unknown-linux-gnu/rustup-init -o /tmp/rustup-init
-          chmod 0755 /tmp/rustup-init
-          /tmp/rustup-init -y --profile minimal --default-toolchain stable --target wasm32-unknown-unknown
-          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
-          export PATH="$HOME/.cargo/bin:$PATH"
-          npm install --global --allow-scripts=pnpm pnpm@12.30.1
       - uses: actions/checkout@v7
       - name: Trust checked out repository for Git
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-      - name: Record toolchain versions
+      - name: Prepare Rust WASM toolchain
         run: |
-          node --version
-          pnpm --version
           rustc --version
           cargo --version
-      - name: Install build tools and locked dependencies
-        timeout-minutes: 18
+          rustup target add wasm32-unknown-unknown
+          cargo install worker-build --version 0.9.0 --locked
+      - name: Build Rust Worker WASM
+        timeout-minutes: 15
         run: |
-          export PATH="$HOME/.cargo/bin:$PATH"
+          cd backend
+          worker-build --release --locked
+          test -d build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dashboard-api-wasm-${{ github.run_id }}
+          if-no-files-found: error
+          retention-days: 1
+          path: backend/build
+
+  build-web:
+    # Official upstream Node container; builds frontend and mobile in parallel with build-api.
+    runs-on: solvepao-ci
+    container:
+      image: node:26-bookworm@sha256:46b1474ea201f33d5e7e48161021d9951de265d886ec0e638ebfb430ac3e84be
+    timeout-minutes: 15
+    steps:
+      - name: Prepare pnpm
+        run: |
+          node --version
+          npm install --global --allow-scripts=pnpm pnpm@12.30.1
+          pnpm --version
+      - uses: actions/checkout@v7
+      - name: Trust checked out repository for Git
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Install locked Node dependencies
+        timeout-minutes: 8
+        run: |
           bash scripts/run-parallel.sh \
-            'cargo install worker-build --version 0.9.0' \
             'pnpm install --frozen-lockfile' \
             'pnpm --dir frontend install --frozen-lockfile' \
             'pnpm --dir mobile install --frozen-lockfile'
-      - name: Build applications
-        timeout-minutes: 12
+      - name: Build frontend and mobile applications
+        timeout-minutes: 10
         run: |
           bash scripts/run-parallel.sh \
             'pnpm build:frontend' \
             'pnpm build:mobile'
-          pnpm build:api
-      - name: Validate generated bundles offline
+      - name: Validate web bundles offline
         run: |
-          test -d backend/.cloudflare/output
           test -d frontend/.cloudflare/output
           test -d mobile/.cloudflare/output
+
+  validate-api:
+    # Packages the Rust Worker WASM output into the Cloudflare Build Output using official Node.
+    needs: build-api
+    runs-on: solvepao-ci
+    container:
+      image: node:26-bookworm@sha256:46b1474ea201f33d5e7e48161021d9951de265d886ec0e638ebfb430ac3e84be
+    timeout-minutes: 10
+    steps:
+      - name: Prepare pnpm
+        run: npm install --global --allow-scripts=pnpm pnpm@12.30.1
+      - uses: actions/checkout@v7
+      - name: Trust checked out repository for Git
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: actions/download-artifact@v8
+        with:
+          name: dashboard-api-wasm-${{ github.run_id }}
+          path: backend/build
+      - name: Install root deployment tools and build API output
+        run: |
+          pnpm install --frozen-lockfile
+          cd backend
+          pnpm exec cf build --mode production
+          test -d .cloudflare/output
+
+  build:
+    # Keep the required branch protection check stable as individual jobs change.
+    if: ${{ always() }}
+    needs: [build-api, build-web, validate-api]
+    runs-on: solvepao-ci
+    container:
+      image: node:26-bookworm@sha256:46b1474ea201f33d5e7e48161021d9951de265d886ec0e638ebfb430ac3e84be
+    timeout-minutes: 5
+    steps:
+      - name: Check build results
+        env:
+          API_RESULT: ${{ needs.build-api.result }}
+          WEB_RESULT: ${{ needs.build-web.result }}
+          VALIDATION_RESULT: ${{ needs.validate-api.result }}
+        run: |
+          if [ "$API_RESULT" != success ] || [ "$WEB_RESULT" != success ] || [ "$VALIDATION_RESULT" != success ]; then
+            echo "build-api=$API_RESULT build-web=$WEB_RESULT validate-api=$VALIDATION_RESULT"
+            exit 1
+          fi
