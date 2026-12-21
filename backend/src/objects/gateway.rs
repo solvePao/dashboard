@@ -178,4 +178,12 @@ impl DurableObject for ClientGatewayObject {
         Ok(())
     }
 
+    async fn websocket_close(&self, _ws: WebSocket, _code: usize, _reason: String, _was_clean: bool) -> Result<()> {
+        Ok(())
+    }
+
+    async fn websocket_error(&self, _ws: WebSocket, error: Error) -> Result<()> {
+        console_error!("gateway websocket failed detail={}", crate::utils::safe_error_detail(error));
+        Ok(())
+    }
 }
