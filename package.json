@@ -16,10 +16,12 @@
     "deploy:api": "cd backend && cf deploy --mode production --prebuilt",
     "deploy:frontend": "cd frontend && cf deploy --prebuilt",
     "deploy:mobile": "cd mobile && cf deploy --prebuilt",
-    "verify:production": "node scripts/verify-deployment.mjs"
+    "verify:production": "node scripts/verify-deployment.mjs",
+    "test:gateway": "pnpm build:api && node --test backend/tests/gateway-lifecycle.test.cjs"
   },
   "devDependencies": {
     "cf": "1.1.0",
+    "miniflare": "5.20261210.1",
     "wrangler": "4.175.0"
   }
 }
