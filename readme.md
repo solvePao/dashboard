@@ -63,3 +63,5 @@ To run coverage and strictly enforce 100% test coverage across regions, function
 ```bash
 make test-coverage
 ```
+
+CI runs on `dashboard-public` in `runners-solvepao`.
